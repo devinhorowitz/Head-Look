@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="ui_mcm_menu_head_look">
+		<text>Head Look</text>
+	</string>
+	<string id="ui_mcm_head_look_about">
+		<text>Поворачиваете голову - поворачивается обзор, а оружие остаётся на месте прицеливания. Нужны трекер головы и бесплатная программа OpenTrack с выводом freetrack 2.0 Enhanced. Без трекера игра работает как обычно. Чтобы посмотреть без него, включите ниже условную голову.</text>
+	</string>
+	<string id="ui_mcm_head_look_on">
+		<text>Head Look</text>
+	</string>
+	<string id="ui_mcm_head_look_on_desc">
+		<text>Обзор следует за головой.</text>
+	</string>
+	<string id="ui_mcm_head_look_feel">
+		<text>Поведение</text>
+	</string>
+	<string id="ui_mcm_head_look_feel_desc">
+		<text>Как обзор следует за головой. Автоматически - это Следование или, на движках с нательной камерой, Нательная камера. Следование поворачивает обзор постоянно. Взгляд в сторону - только когда голова повёрнута заметно, зато далеко. Нательная камера спокойнее и слегка наклоняет обзор. Своё берёт значения ползунков ниже.</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_auto">
+		<text>Автоматически</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_follow">
+		<text>Следование</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_glance">
+		<text>Взгляд в сторону</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_bodycam">
+		<text>Нательная камера</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_own">
+		<text>Своё</text>
+	</string>
+	<string id="ui_mcm_head_look_center_key">
+		<text>Клавиша центровки</text>
+	</string>
+	<string id="ui_mcm_head_look_center_key_desc">
+		<text>Нажмите её, глядя прямо на экран: это положение будет считаться прямым до выхода из игры.</text>
+	</string>
+	<string id="ui_mcm_head_look_pause_key">
+		<text>Клавиша паузы</text>
+	</string>
+	<string id="ui_mcm_head_look_pause_key_desc">
+		<text>Обзор перестаёт следовать за головой, пока вы не нажмёте её снова.</text>
+	</string>
+	<string id="ui_mcm_head_look_test_heading">
+		<text>Настройка</text>
+	</string>
+	<string id="ui_mcm_head_look_show">
+		<text>Показывать значения на экране</text>
+	</string>
+	<string id="ui_mcm_head_look_show_desc">
+		<text>Для настройки и проверки: откуда приходит положение головы, как часто оно меняется, насколько повёрнуты голова и обзор и почему обзор неподвижен. То же самое раз в секунду пишется в лог игры.</text>
+	</string>
+	<string id="ui_mcm_head_look_demo">
+		<text>Условная голова</text>
+	</string>
+	<string id="ui_mcm_head_look_demo_desc">
+		<text>Вместо вас влево, вправо, вверх и вниз смотрит условная голова. Трекер не нужен.</text>
+	</string>
+	<string id="ui_mcm_head_look_fight_heading">
+		<text>В бою</text>
+	</string>
+	<string id="ui_mcm_head_look_shots">
+		<text>Пули летят по оружию</text>
+	</string>
+	<string id="ui_mcm_head_look_shots_desc">
+		<text>Пока голова повёрнута, пули летят туда, куда направлено оружие, и прицел это показывает. Для этого мод включает g_aimpos, одну из настроек 3D Ballistics, и возвращает её, как только вы смотрите прямо. Выключено: пули летят в середину экрана, куда вы смотрите.</text>
+	</string>
+	<string id="ui_mcm_head_look_aim_strength">
+		<text>Остаётся при прицеливании (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_aim_strength_desc">
+		<text>Какая часть поворота остаётся, пока вы целитесь через прицел. При 0 обзор возвращается к прицелу.</text>
+	</string>
+	<string id="ui_mcm_head_look_own_heading">
+		<text>Своё поведение</text>
+	</string>
+	<string id="ui_mcm_head_look_deadzone">
+		<text>Мёртвая зона (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_deadzone_desc">
+		<text>Насколько можно повернуть голову, прежде чем повернётся обзор.</text>
+	</string>
+	<string id="ui_mcm_head_look_start">
+		<text>Взгляд начинается с (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_start_desc">
+		<text>Обзор поворачивается, только когда голова повёрнута настолько, и возвращается вместе с ней. При 0 обзор следует за головой постоянно.</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_strength">
+		<text>Сила, в стороны (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_strength_desc">
+		<text>При 200 обзор поворачивается вдвое дальше головы, и вы продолжаете видеть экран.</text>
+	</string>
+	<string id="ui_mcm_head_look_pitch_strength">
+		<text>Сила, вверх и вниз (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_roll_strength">
+		<text>Сила, наклон (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_roll_strength_desc">
+		<text>Насколько обзор наклоняется вместе с головой. При 0 горизонт остаётся ровным.</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_most">
+		<text>Наибольший поворот в стороны (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_pitch_most">
+		<text>Наибольший поворот вверх и вниз (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_smooth">
+		<text>Сглаживание (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_smooth_desc">
+		<text>Чем больше, тем плавнее и медленнее. У OpenTrack есть своё сглаживание, они складываются.</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_heading">
+		<text>Если направление перепутано</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_yaw">
+		<text>Поменять лево и право</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_pitch">
+		<text>Поменять верх и низ</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_roll">
+		<text>Поменять наклон</text>
+	</string>
+	<string id="st_head_look_centered">
+		<text>Head Look: теперь это прямо</text>
+	</string>
+	<string id="st_head_look_paused">
+		<text>Head Look: пауза</text>
+	</string>
+	<string id="st_head_look_resumed">
+		<text>Head Look: снова работает</text>
+	</string>
+</string_table>

@@ -1,0 +1,28 @@
+--[[
+    Head Look: the values on screen and in the log, for setting up a tracker and for finding out what is
+    wrong. An option turns them on. docs/TESTING.md says how to read them.
+]]
+
+local function angle(v, minus, plus)
+    return string.format("%s%.0f", v < -0.5 and minus or v > 0.5 and plus or "", math.abs(v))
+end
+
+-- the readout as two lines: what comes in, and what the view does with it
+local function lines(name, rate, pose, center, view, w, why, seen)
+    local head = name and string.format("%s, %d changes a second, head %s %s %s", name, rate, angle(pose.yaw - center.yaw, "L", "R"),
+        angle(pose.pitch - center.pitch, "D", "U"), angle(pose.roll - center.roll, "l", "r")) or "no tracker"
+    local turn = why or w == 0 and "at rest" or string.format("view %s %s %s", angle(view.yaw * w, "L", "R"), angle(view.pitch * w, "D", "U"),
+        angle(view.roll * w, "l", "r"))
+    if seen then
+        turn = turn .. string.format(", aim %s, gun x%.2f, shots %s", angle(seen.up, "D", "U"), seen.ratio,
+            head_look_camera.is_borrowed() and "at the gun (borrowed)" or "as set in the game")
+    end
+    return head, turn
+end
+
+-- second: true once a second, when the log gets the same
+function show(name, rate, pose, center, view, w, why, seen, second)
+    local head, turn = lines(name, rate, pose, center, view, w, why, seen)
+    actor_menu.set_msg(1, "Head Look: " .. head .. "\\n" .. turn, 0.3)
+    if second then printf("[Head Look] %s; %s; weight %s", head, turn, string.format("%.2f", w)) end
+end

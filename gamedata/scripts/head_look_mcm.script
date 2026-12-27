@@ -1,0 +1,48 @@
+-- The options of Head Look. The sliders count only while the feel is "own"; the other feels bring their
+-- own values (FEELS in head_look.script).
+
+function on_mcm_load()
+    local D = head_look and head_look.DEFAULTS
+    if not D then return end
+    local function check(id)
+        return { id = id, type = "check", val = 1, def = D[id], hint = "head_look_" .. id }
+    end
+    local function slider(id, from, to)
+        return { id = id, type = "track", val = 2, def = D[id], min = from, max = to, step = 1, hint = "head_look_" .. id }
+    end
+    local function key(id)
+        return { id = id, type = "key_bind", val = 2, def = D[id], hint = "head_look_" .. id }
+    end
+    local function heading(id)
+        return { id = id .. "_heading", type = "title", text = "ui_mcm_head_look_" .. id .. "_heading", align = "l", clr = { 255, 200, 175, 75 } }
+    end
+    return { id = "head_look", sh = true, text = "ui_mcm_menu_head_look", gr = {
+        { id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_menu_head_look", size = { 512, 50 }, spacing = 20 },
+        { id = "about", type = "desc", text = "ui_mcm_head_look_about" },
+        check("on"),
+        { id = "feel", type = "list", val = 0, def = D.feel, hint = "head_look_feel", content = {
+            { "auto", "head_look_auto" }, { "follow", "head_look_follow" }, { "glance", "head_look_glance" },
+            { "bodycam", "head_look_bodycam" }, { "own", "head_look_own" } } },
+        key("center_key"),
+        key("pause_key"),
+        heading("test"),
+        check("show"),
+        check("demo"),
+        heading("fight"),
+        check("shots"),
+        slider("aim_strength", 0, 100),
+        heading("own"),
+        slider("deadzone", 0, 20),
+        slider("start", 0, 30),
+        slider("yaw_strength", 25, 600),
+        slider("pitch_strength", 0, 400),
+        slider("roll_strength", 0, 100),
+        slider("yaw_most", 10, 75),
+        slider("pitch_most", 5, 60),
+        slider("smooth", 0, 100),
+        heading("invert"),
+        check("invert_yaw"),
+        check("invert_pitch"),
+        check("invert_roll"),
+    } }
+end

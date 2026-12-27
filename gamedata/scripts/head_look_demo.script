@@ -1,0 +1,37 @@
+--[[
+    A reader for Head Look that needs no tracker: a pretend head that looks left, right, up and down.
+    An option turns it on. It shows in the game what the camera does before a tracker is set up, and it
+    moves the same way every time, so two versions of the mod can be compared.
+]]
+
+local reader = { name = "the pretend head", demo = true }
+
+local STEPS = {                 -- seconds to get there, seconds to stay, and where: yaw, pitch, roll
+    { 0.6, 0.8, 0, 0, 0 }, { 0.6, 1.0, 25, 0, 0 }, { 0.9, 1.0, -25, 0, 0 }, { 0.6, 0.8, 0, 0, 0 },
+    { 0.6, 1.0, 0, 15, 0 }, { 0.8, 1.0, 0, -15, 0 }, { 0.6, 0.8, 0, 0, 0 },
+    { 0.8, 1.0, 20, 10, 10 }, { 1.0, 1.0, -20, -10, -10 },
+}
+local ROUND = 0
+for _, s in ipairs(STEPS) do ROUND = ROUND + s[1] + s[2] end
+
+local function ease(t) return t * t * (3 - 2 * t) end
+
+function reader.poll(pose, now)
+    local t, was = (now / 1000) % ROUND, STEPS[#STEPS]
+    for _, s in ipairs(STEPS) do
+        if t < s[1] + s[2] then
+            local part = ease(math.min(1, t / s[1]))
+            pose.yaw = was[3] + (s[3] - was[3]) * part
+            pose.pitch = was[4] + (s[4] - was[4]) * part
+            pose.roll = was[5] + (s[5] - was[5]) * part
+            pose.x, pose.y, pose.z = 0, 0, 0
+            return true
+        end
+        t, was = t - s[1] - s[2], s
+    end
+    return false
+end
+
+function on_game_start()
+    if head_look and head_look.add_reader then head_look.add_reader(reader) end
+end

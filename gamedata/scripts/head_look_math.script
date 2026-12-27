@@ -1,0 +1,136 @@
+--[[
+    Head Look: the arithmetic. Nothing here knows about the game, so tools/test_math.py can check it all.
+    Angles are in degrees, and right, up and a tilt to the right are positive, unless a name says "rad".
+]]
+
+local abs, exp, max, min, sqrt = math.abs, math.exp, math.max, math.min, math.sqrt
+local cos, sin, tan, rad = math.cos, math.sin, math.tan, math.rad
+
+---------------------------------------------------------------- from the head to the view
+
+local KNEE = 4                  -- degrees past the dead zone until the full strength is reached
+local SOFT = 0.7                -- from this share of the largest turn on, the view slows down toward it
+
+-- How far the view turns for so far a turn of the head: nothing inside the dead zone, then more and more,
+-- and never past the largest turn. No step and no corner anywhere, since either would be felt.
+function shape(head, deadzone, strength, most)
+    local a = abs(head) - deadzone
+    if a <= 0 or most <= 0 then return 0 end
+    a = (a < KNEE and a * a / (2 * KNEE) or a - KNEE / 2) * strength
+    local soft = most * SOFT
+    if a > soft then a = soft + (most - soft) * (1 - exp((soft - a) / (most - soft))) end
+    return head < 0 and -a or a
+end
+
+-- Turns the first value toward the second, at most by so much.
+function toward(at, goal, step)
+    return at < goal and min(goal, at + step) or max(goal, at - step)
+end
+
+function smoothstep(x)
+    x = max(0, min(1, x))
+    return x * x * (3 - 2 * x)
+end
+
+---------------------------------------------------------------- smoothing
+
+-- A "one euro" filter (Casiez, Roussel and Vogel, 2012): steady while the head is still, quick while it
+-- turns. smooth goes from 0 (as it comes) to 1 (slow). f is a table the caller keeps, one for each axis.
+function smoothed(f, x, dt, smooth)
+    if not f.x or smooth <= 0 then
+        f.x, f.v = x, 0
+        return x
+    end
+    if dt <= 0 then return f.x end
+    local function share(hz) return 1 - exp(-2 * math.pi * hz * dt) end
+    f.v = f.v + (((x - (f.last or f.x)) / dt) - f.v) * share(1)
+    f.last = x
+    local hz = 0.5 + 10 * (1 - smooth) ^ 2 + 0.12 * abs(f.v)
+    f.x = f.x + (x - f.x) * share(hz)
+    return f.x
+end
+
+function forget(f)
+    f.x, f.v, f.last = nil, 0, nil
+end
+
+---------------------------------------------------------------- from the view to the engine
+
+local function dot(a, b) return a[1] * b[1] + a[2] * b[2] + a[3] * b[3] end
+local function cross(a, b) return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] } end
+local function plus(a, k, b) return { a[1] + k * b[1], a[2] + k * b[2], a[3] + k * b[3] } end
+
+-- How much further from the middle of the screen the gun is drawn than it is. The game draws the gun
+-- with a narrower field of view than the world; both in degrees.
+function gun_ratio(world_fov, gun_fov)
+    return tan(rad(world_fov) / 2) / tan(rad(gun_fov) / 2)
+end
+
+--[[
+    The five strengths that make the engine turn the view.
+
+    The engine can lay a small animated turn over the camera, and a script can set its strength while it
+    runs (level.set_cam_effector_factor). A strength doesn't scale the angle but its tangent: a turn of
+    strength s moves the view's direction by s times the direction to its side. CAnimatorCamEffector::
+    ProcessCam in ActorEffector.cpp does it. So five of them, one after the other, give any view:
+
+        gun_yaw, gun_pitch      turn the view and take the gun along
+        yaw, pitch, roll        turn only the view
+
+    The gun has to come along a little, although it must not turn: the engine draws it with a narrower
+    field of view, so a gun left where it is would seem to swing away further than the world does, and
+    with 3D ballistics its shots would go there too. The first two turn it by just what makes it look,
+    and shoot, where the player aims.
+
+    aim_up: how far up the aim points. yaw, pitch, roll: the turn of the view from there, around the
+    world's vertical, so the horizon stays level. All in radians. ratio: gun_ratio(), or 1 to leave the
+    gun alone.
+
+    Two more values come back: how far the view ends up to the right of the aim and above it, in the
+    aim's own directions. aim_from_view() needs them.
+]]
+function strengths(aim_up, yaw, pitch, roll, ratio)
+    -- the aim: ahead, up and to the right
+    local k, j, i = { 0, sin(aim_up), cos(aim_up) }, { 0, cos(aim_up), -sin(aim_up) }, { 1, 0, 0 }
+    -- the view wanted
+    local up = aim_up + pitch
+    local vk = { sin(yaw) * cos(up), sin(up), cos(yaw) * cos(up) }
+    local vi = { cos(yaw), 0, -sin(yaw) }
+    local vj = plus({ cos(roll) * (vk[2] * vi[3] - vk[3] * vi[2]), cos(roll) * (vk[3] * vi[1] - vk[1] * vi[3]),
+        cos(roll) * (vk[1] * vi[2] - vk[2] * vi[1]) }, sin(roll), vi)
+
+    -- Where the gun has to point so that it is drawn at the aim: seen from the view, the aim's place on
+    -- the screen, narrowed by the ratio.
+    local level_j = cross(vk, vi)
+    local g = plus(plus({ vk[1] * dot(k, vk), vk[2] * dot(k, vk), vk[3] * dot(k, vk) }, dot(k, vi) / ratio, vi), dot(k, level_j) / ratio, level_j)
+    local ahead = dot(g, k)
+    local gun_yaw, gun_pitch = dot(g, i) / ahead, dot(g, j) / ahead
+
+    -- what the first two leave behind; like the engine, without bringing the lengths back to 1
+    local d = plus(plus(k, gun_yaw, i), gun_pitch, j)
+    local n = plus(j, -gun_pitch, plus(k, gun_yaw, i))
+
+    -- the other two have to reach the view from there: d + yaw * (n x d) + pitch * n, in its direction
+    local side = cross(n, d)
+    local dd, nn, nd, a, b = dot(d, d), dot(n, n), dot(n, d), dot(vk, d), dot(vk, n)
+    local det = dd * nn - nd * nd
+    local scale = (a * nn - b * nd) / det
+    local rest_yaw = dot(vk, side) / dot(side, side) / scale
+    local rest_pitch = (b * dd - a * nd) / det / scale
+
+    -- and the last one turns the picture around its middle
+    d = plus(plus(d, rest_yaw, side), rest_pitch, n)
+    n = plus(n, -rest_pitch, plus(d, -rest_pitch, n))
+    local flat, right = plus(n, -dot(n, d) / dot(d, d), d), cross(n, d)
+    local rest_roll = (dot(vj, right) / dot(right, right)) / (dot(vj, flat) / dot(flat, flat))
+    return gun_yaw, gun_pitch, rest_yaw, rest_pitch, rest_roll, dot(vk, i) / dot(vk, k), dot(vk, j) / dot(vk, k)
+end
+
+-- The other way: how far up the aim points, from how high the view then looks (the y of its direction)
+-- and the last two values strengths() gave. Two aims can end in one view; it is the one closer to "was".
+function aim_from_view(view_y, right, up, was)
+    local bend, asin = math.atan(up), math.asin
+    local y = max(-1, min(1, view_y * sqrt(1 + right * right + up * up) / sqrt(1 + up * up)))
+    local one, two = asin(y) - bend, math.pi - asin(y) - bend
+    return abs(one - was) <= abs(two - was) and one or two
+end

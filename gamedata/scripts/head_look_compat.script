@@ -1,0 +1,55 @@
+--[[
+    Head Look: what else is in the game. Everything that depends on another mod or another engine is here.
+    docs/BODYCAM.md has what was found in each of them.
+]]
+
+-- A script that isn't there is nil, and asking the game for it would write an error to the log.
+local function find(name, field)
+    local t = rawget(_G, name)
+    if t == nil then return nil end
+    local ok, v = pcall(function() return t[field] end)
+    return ok and v or nil
+end
+
+-- The bodycam engines: asuparabekon's fork of the Modded Exes, and Slop-Ray, which is built on it. They
+-- have a table "bodycam" of their own. The older add-on "bodycam like effect" has a script of that name,
+-- so the name alone says nothing.
+function bodycam_engine()
+    return find("bodycam", "get_active_motion_mode") ~= nil and find("bodycam", "get_bool") ~= nil
+end
+
+-- "classic" or "reference", or nil if the engine's bodycam camera is off
+function bodycam_mode()
+    if not bodycam_engine() then return nil end
+    local ok, mode = pcall(bodycam.get_active_motion_mode)
+    if ok and mode == 1 then return "reference" end
+    local ok2, camera = pcall(bodycam.get_bool, "camera_decoupling_enable", false)
+    return ok2 and camera and "classic" or nil
+end
+
+-- how far up the player aims, from an engine that tells it (first_person, in the bodycam engines)
+local pose, broken
+function aim_up()
+    if broken or not (find("first_person", "pose") and find("first_person", "get_pose")) then return nil end
+    local ok, up = pcall(function()
+        pose = pose or first_person.pose()
+        return first_person.get_pose("camera_aim", -1, "", pose) and pose.forward.y or nil
+    end)
+    broken = not ok
+    return ok and up and math.deg(math.asin(math.max(-1, math.min(1, up)))) or nil
+end
+
+-- Which add-ons with a bodycam look are there. Head Look needs nothing from them: it is for the log.
+function addons()
+    local found = {}
+    if rawget(_G, "zbc_bodycam") then found[#found + 1] = "Zone Bodycam" end
+    if rawget(_G, "bodycam") and not bodycam_engine() then found[#found + 1] = "bodycam like effect" end
+    return found
+end
+
+function describe()
+    local engine = "Modded Exes"
+    if bodycam_engine() then engine = "bodycam engine, camera " .. (bodycam_mode() or "off") end
+    local list = addons()
+    return engine .. (list[1] and ", " .. table.concat(list, ", ") or "")
+end

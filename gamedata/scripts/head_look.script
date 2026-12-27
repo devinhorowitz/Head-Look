@@ -1,0 +1,280 @@
+--[[
+    Head Look: turn your head and the view turns, while the gun stays on your aim.
+    https://github.com/devinhorowitz/Head-Look
+
+    Every frame: a reader says how the head is turned, head_look_math.script makes a turn of the view
+    of it, and head_look_camera.script lays that over the game's camera. This script decides when, how
+    far and how fast.
+
+    Where the head's pose comes from is up to the readers, one file for each source
+    (head_look_freetrack.script reads OpenTrack). A reader is a table with
+        name            a few words for the log
+        poll(pose, now) puts yaw, pitch and roll into pose, in degrees, with right, up and a tilt to the
+                        right positive, and returns true; or returns false if no pose is coming in
+        demo            true for the pretend head, which is asked only if the option is on
+]]
+
+VERSION = "0.1.0"
+
+DEFAULTS = {                    -- the options page takes them from here
+    on = true,
+    feel = "auto",              -- one of FEELS, "auto", or "own" for the sliders below
+    deadzone = 4,               -- degrees the head turns before the view does
+    start = 0,                  -- degrees at which a glance begins; 0: the view follows all the time
+    yaw_strength = 200,         -- % of the head's turn, sideways
+    pitch_strength = 150,       -- ... up and down
+    roll_strength = 0,          -- ... tilting
+    yaw_most = 60,              -- the view turns this far at most, in degrees
+    pitch_most = 30,
+    smooth = 40,                -- %
+    aim_strength = 0,           -- % that is left while aiming down the sights
+    shots = true,               -- shots follow the gun, not the view
+    invert_yaw = false,
+    invert_pitch = false,
+    invert_roll = false,
+    center_key = -1,
+    pause_key = -1,
+    demo = false,
+    show = false,
+}
+
+-- Ready-made sets of the sliders. The bodycam one is calmer, because the bodycam engines move the view
+-- against the gun by themselves (up to 9 degrees with their usual settings), and both add up.
+FEELS = {
+    follow = { deadzone = 4, start = 0, yaw_strength = 200, pitch_strength = 150, roll_strength = 0, yaw_most = 60, pitch_most = 30, smooth = 40 },
+    glance = { deadzone = 0, start = 10, yaw_strength = 300, pitch_strength = 150, roll_strength = 0, yaw_most = 75, pitch_most = 30, smooth = 40 },
+    bodycam = { deadzone = 5, start = 0, yaw_strength = 150, pitch_strength = 100, roll_strength = 25, yaw_most = 40, pitch_most = 20, smooth = 65 },
+}
+
+local HOLD_MS = 1500            -- a gap this long in the tracking holds the view; a longer one lets it go
+local SEARCH_MS = 50            -- no pose from any reader: ask them again after this long
+local EASE = 0.35               -- seconds for the view to come and go
+local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
+local FASTEST = 400             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
+local GLANCE_END = 0.6          -- a glance ends at this share of the angle at which it began
+
+local min, max, abs, floor = math.min, math.max, math.abs, math.floor
+
+local s                         -- the settings in use; nil while no player is in the game
+local off = false               -- after an error: the game's own view from then on
+local paused = false            -- the player's pause key
+
+---------------------------------------------------------------- the head
+
+local readers, reader = {}, nil
+local pose = { yaw = 0, pitch = 0, roll = 0, x = 0, y = 0, z = 0 }
+local center = { yaw = 0, pitch = 0, roll = 0 }
+local next_search, seen_at = 0, -1e9
+
+function add_reader(r)
+    readers[#readers + 1] = r
+end
+
+local function ask(r, now)
+    if r.broken or (r.demo or false) ~= s.demo then return false end
+    local ok, there = pcall(r.poll, pose, now)
+    if not ok then
+        r.broken = true
+        printf("![Head Look %s] %s failed and is not used any more: %s", VERSION, r.name, there)
+    end
+    return ok and there
+end
+
+-- is a pose coming in?
+local function read(now)
+    if reader and ask(reader, now) then
+        seen_at = now
+        return true
+    end
+    if reader and now - seen_at > HOLD_MS then
+        printf("[Head Look %s] no more poses from %s", VERSION, reader.name)
+        reader = nil
+    end
+    if not reader and now >= next_search then
+        next_search = now + SEARCH_MS
+        for i = 1, #readers do
+            if ask(readers[i], now) then
+                reader, seen_at = readers[i], now
+                printf("[Head Look %s] poses from %s", VERSION, reader.name)
+                return true
+            end
+        end
+    end
+    return reader ~= nil and now - seen_at <= HOLD_MS
+end
+
+---------------------------------------------------------------- when the view may turn
+
+-- other scripts can ask for the game's own view, for a scene or an animation of theirs
+local holds = {}
+function suspend(who, yes)
+    holds[who] = yes and true or nil
+end
+
+-- why not, or nil if it may
+local function why_not(actor)
+    if paused then return "paused" end
+    if next(holds) ~= nil then return "asked by " .. tostring(next(holds)) end
+    if not actor_menu.is_hud_free() then return "menu" end
+    if actor:is_talking() then return "talking" end
+    if actor.get_attached_vehicle and actor:get_attached_vehicle() then return "vehicle" end
+    if level.get_active_cam and level.get_active_cam() ~= 0 then return "third person" end
+    if level.actor_freelook_state and level.actor_freelook_state() ~= 0 then return "free look" end
+end
+
+---------------------------------------------------------------- every frame
+
+local filters = { yaw = {}, pitch = {}, roll = {} }
+local view = { yaw = 0, pitch = 0, roll = 0 }
+local last_time = nil
+local weight, aim = 0, 1        -- how much of the turn there is: with everything else, and with the sights up
+local glancing = false
+local changes, rate, rate_at, last_yaw = 0, 0, 0, nil
+
+local function turned(axis, dt)
+    local x = pose[axis] - center[axis]
+    if s["invert_" .. axis] then x = -x end
+    return head_look_math.smoothed(filters[axis], x, dt, s.smooth)
+end
+
+local function shaped(dt)
+    local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
+    local step = FASTEST * dt
+    view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw, s.deadzone, s.yaw_strength, s.yaw_most), step)
+    view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch, s.deadzone, s.pitch_strength, s.pitch_most), step)
+    view.roll = head_look_math.toward(view.roll, roll * s.roll_strength, step)
+    if s.start > 0 then
+        glancing = abs(yaw) > (glancing and s.start * GLANCE_END or s.start)
+    else
+        glancing = true
+    end
+end
+
+local function measure(now)
+    if pose.yaw ~= last_yaw then changes, last_yaw = changes + 1, pose.yaw end
+    if now - rate_at >= 1000 then
+        rate, changes, rate_at = floor(changes * 1000 / (now - rate_at) + 0.5), 0, now
+        return true
+    end
+end
+
+local function on_update()
+    local actor, now = db.actor, time_global()
+    local dt = max(0, min(0.1, (now - (last_time or now)) / 1000))
+    last_time = now
+    local there = s.on and read(now)
+    local why = not s.on and "off" or not there and "no pose" or why_not(actor)
+    if there and seen_at == now then shaped(dt) end
+    weight = head_look_math.toward(weight, not why and glancing and 1 or 0, dt / EASE)
+    aim = head_look_math.toward(aim, axr_main.weapon_is_zoomed and s.aim_strength or 1, dt / AIM_EASE)
+    local w = head_look_math.smoothstep(weight) * aim
+    local seen
+    if w > 0 then
+        seen = head_look_camera.turn(actor, view.yaw * w, view.pitch * w, view.roll * w, s.shots)
+    else
+        head_look_camera.turn(actor, 0, 0, 0, false)
+        if weight == 0 and not there then
+            for _, f in pairs(filters) do head_look_math.forget(f) end
+        end
+    end
+    local second = measure(now)
+    if s.show then head_look_display.show(reader and reader.name, rate, pose, center, view, w, why, seen, second) end
+end
+
+---------------------------------------------------------------- the player's keys
+
+function recenter()
+    center.yaw, center.pitch, center.roll = pose.yaw, pose.pitch, pose.roll
+end
+
+local function say(id)
+    actor_menu.set_msg(1, game.translate_string(id), 2)
+end
+
+local function on_press(dik)
+    if dik == s.center_key then
+        recenter()
+        say("st_head_look_centered")
+    elseif dik == s.pause_key then
+        paused = not paused
+        say(paused and "st_head_look_paused" or "st_head_look_resumed")
+    end
+end
+
+---------------------------------------------------------------- settings, beginning and end
+
+local PERCENT = { yaw_strength = true, pitch_strength = true, roll_strength = true, smooth = true, aim_strength = true }
+
+local function load_settings()
+    local n = {}
+    for id, default in pairs(DEFAULTS) do
+        local v
+        if ui_mcm and ui_mcm.get then v = ui_mcm.get("head_look/" .. id) end
+        if v == nil then v = default end
+        if type(default) == "number" then v = tonumber(v) or default end
+        n[id] = v
+    end
+    n.feels = n.feel
+    if n.feel == "auto" then n.feels = head_look_compat.bodycam_mode() and "bodycam" or "follow" end
+    for id, v in pairs(FEELS[n.feels] or {}) do n[id] = v end
+    for id in pairs(PERCENT) do n[id] = n[id] / 100 end
+    if n.center_key == -1 then n.center_key = nil end
+    if n.pause_key == -1 then n.pause_key = nil end
+    s = n
+end
+
+-- for other scripts: what Head Look does right now. Not the pose itself, only what became of it.
+function state()
+    return { version = VERSION, on = s ~= nil and s.on and not off, tracking = reader ~= nil, weight = weight * aim,
+        yaw = view.yaw * weight * aim, pitch = view.pitch * weight * aim, roll = view.roll * weight * aim }
+end
+
+local function fail(err)
+    off = true
+    printf("![Head Look %s] switched off after an error: %s", VERSION, err)
+    pcall(head_look_camera.remove)                                      -- which may be what fails
+    pcall(head_look_camera.give_back)
+end
+
+local function on_first_update()
+    local ok, missing = head_look_camera.has_files()
+    if not ok then error("the file gamedata\\anims\\" .. missing .. " is missing: install the whole mod") end
+    if not (level.add_cam_effector and level.set_cam_effector_factor and level.check_cam_effector) then
+        error("this game can't turn the camera from a script: it needs the Modded Exes")
+    end
+    load_settings()
+    printf("[Head Look %s] ready: %s; feel %s; %s ways to read a head", VERSION, head_look_compat.describe(), s.feels, #readers)
+end
+
+local function on_options()
+    load_settings()
+    if reader and (reader.demo or false) ~= s.demo then reader = nil end
+    printf("[Head Look %s] options: %s, feel %s", VERSION, s.on and "on" or "off", s.feels)
+end
+
+local function on_leave()
+    s, reader, last_time, weight, aim, glancing = nil, nil, nil, 0, 1, false
+    next_search, seen_at = 0, -1e9
+    for _, f in pairs(filters) do head_look_math.forget(f) end
+    head_look_camera.forget()
+end
+
+-- an error here must not reach the game, or the other mods' scripts
+local function guarded(work, needs_player)
+    return function(...)
+        if off or (needs_player and not (s and db.actor and db.actor:alive())) then return end
+        local ok, err = pcall(work, ...)
+        if not ok then fail(err) end
+    end
+end
+
+function on_game_start()
+    RegisterScriptCallback("actor_on_first_update", guarded(on_first_update))
+    RegisterScriptCallback("actor_on_update", guarded(on_update, true))
+    RegisterScriptCallback("on_key_press", guarded(on_press, true))
+    RegisterScriptCallback("on_option_change", guarded(on_options, true))
+    -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
+    RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
+    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() end))
+    RegisterScriptCallback("actor_on_net_destroy", guarded(on_leave))
+end

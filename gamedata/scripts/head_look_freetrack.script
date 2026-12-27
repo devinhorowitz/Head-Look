@@ -1,0 +1,107 @@
+--[[
+    A reader for Head Look: the shared memory that OpenTrack fills when its output is "freetrack 2.0
+    Enhanced". Any tracker OpenTrack can read works through it: a Tobii Eye Tracker 5, a webcam, TrackIR.
+    It only opens and reads that memory. Nothing is installed or hooked, and nothing here is Tobii's.
+
+    The layout is FTHeap in OpenTrack's freetrackclient/fttypes.h; what goes into it, and with which
+    sign, is freetrack::pose in proto-ft/ftnoir_protocol_ft.cpp.
+]]
+
+local FILE_MAP_READ = 4
+local STILL_MS = 250            -- OpenTrack counts up about 250 times a second; so long without: it has stopped
+local LOOK_MS = 2000            -- no OpenTrack: look again after this long
+
+---------------------------------------------------------------- Windows
+
+local k32, ffi
+do
+    local ok, lib = pcall(require, "ffi")
+    if ok then
+        ffi = lib
+        -- under names of our own, so another mod may declare the same functions its way
+        pcall(ffi.cdef, [[
+            typedef struct {
+                uint32_t count;
+                int32_t cam_width, cam_height;
+                float yaw, pitch, roll, x, y, z;
+                float raw_yaw, raw_pitch, raw_roll, raw_x, raw_y, raw_z;
+                float points[8];
+                int32_t game_id;
+                uint8_t table[8];
+                int32_t game_id_2;
+            } head_look_heap;
+            void* head_look_open(uint32_t access, int inherit, const char* name) __asm__("OpenFileMappingA");
+            void* head_look_map(void* file, uint32_t access, uint32_t high, uint32_t low, size_t size) __asm__("MapViewOfFile");
+            int head_look_unmap(const void* address) __asm__("UnmapViewOfFile");
+            int head_look_close(void* handle) __asm__("CloseHandle");
+        ]])
+        local loaded, l = pcall(ffi.load, "kernel32")
+        if loaded and pcall(function() return l.head_look_open, l.head_look_map end) then k32 = l end
+    end
+end
+
+---------------------------------------------------------------- the reader
+
+local reader = { name = "OpenTrack" }
+local file, heap                -- the memory, once it is there
+local next_look = 0
+local count, counted = nil, 0   -- the last count, and when it last went up
+
+local function open(now)
+    if now < next_look then return false end
+    next_look = now + LOOK_MS
+    file = k32.head_look_open(FILE_MAP_READ, 0, "FT_SharedMem")
+    if file == nil then
+        file = nil
+        return false
+    end
+    local view = k32.head_look_map(file, FILE_MAP_READ, 0, 0, ffi.sizeof("head_look_heap"))
+    if view == nil then
+        k32.head_look_close(file)
+        file = nil
+        return false
+    end
+    heap = ffi.cast("const volatile head_look_heap*", view)
+    count, counted = nil, 0
+    printf("[Head Look] OpenTrack's memory is there")
+    return true
+end
+
+function reader.close()
+    if heap then
+        k32.head_look_unmap(ffi.cast("const void*", heap))
+        k32.head_look_close(file)
+        heap, file = nil, nil
+    end
+    next_look = 0
+end
+
+local function number(v, most)
+    return v == v and v > -most and v < most and v or nil
+end
+
+-- Puts the head's pose into "pose" and returns true, or returns false if none is coming in.
+function reader.poll(pose, now)
+    if not k32 or not (heap or open(now)) then return false end
+    local n = heap.count
+    if count == nil then
+        count = n                                                       -- it may be from a run that is over
+        return false
+    end
+    if n ~= count then count, counted = n, now end
+    if counted == 0 or now - counted > STILL_MS then return false end
+    -- radians; to the left and down are positive there. A half-written pose is a mix of two that are 4 ms
+    -- apart, which nobody can see, so there is no locking.
+    local yaw, pitch, roll = number(heap.yaw, 7), number(heap.pitch, 7), number(heap.roll, 7)
+    if not (yaw and pitch and roll) then return false end
+    pose.yaw, pose.pitch, pose.roll = -math.deg(yaw), -math.deg(pitch), -math.deg(roll)
+    -- Millimeters. Nothing uses them yet, and their directions haven't been checked: see docs/ROADMAP.md.
+    pose.x, pose.y, pose.z = number(heap.x, 1e5) or 0, number(heap.y, 1e5) or 0, number(heap.z, 1e5) or 0
+    return true
+end
+
+function on_game_start()
+    if not (head_look and head_look.add_reader) then return end
+    head_look.add_reader(reader)
+    RegisterScriptCallback("actor_on_net_destroy", reader.close)
+end

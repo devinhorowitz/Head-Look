@@ -1,0 +1,162 @@
+--[[
+    Head Look: turns the view and leaves the gun on the aim. head_look.script says how far.
+
+    It lays five small turns over the game's camera (head_look_math.script explains why five) and sets
+    their strengths before every frame. The camera underneath stays the player's own: the mouse turns it
+    as always, the body walks where it points, and the game's head bob, recoil and bodycam engines keep
+    working, because each of them lays its part over the same camera.
+
+    The game's own free look isn't used. It ends whenever the player aims or fires, it takes the mouse,
+    it brings the aim back level, and it switches the camera of the bodycam engines off.
+]]
+
+local max, min, rad, deg = math.max, math.min, math.rad, math.deg
+
+-- In the order the engine applies them. The files each hold one turn of 0.1 radians that never ends;
+-- tools/make_turns.py writes them. The numbers only have to be free: the game's own begin at 10000.
+local TURNS = {
+    { id = 8462001, file = "head_look\\yaw.anm", gun = true },
+    { id = 8462002, file = "head_look\\pitch.anm", gun = true },
+    { id = 8462003, file = "head_look\\yaw.anm", gun = false },
+    { id = 8462004, file = "head_look\\pitch.anm", gun = false },
+    { id = 8462005, file = "head_look\\roll.anm", gun = false },
+}
+local ONE = math.sin(0.1)       -- what strength 1 of a file is worth
+local NONE = 1e-6               -- a strength of 0 would be taken for 1 when a turn is added
+local STEEPEST = 80             -- degrees up or down; the view never goes over the top
+local WIDEST = 75               -- degrees to the side
+local SHOTS_FROM = 0.5          -- degrees: from here on, the shots have to be told to follow the gun
+
+local on = false                -- are the turns in the camera?
+local added = -10               -- the frame in which they were put there; the engine takes them up one later
+local frame, idle = 0, 0
+local last = { up = 0, right = 0, above = 0 }   -- the aim's height in radians at the last turn, and where that took the view
+
+---------------------------------------------------------------- the shots
+
+-- The game shoots at the middle of the screen, or along the barrel if the player turned on 3D ballistics
+-- (g_aimpos, a setting of the Modded Exes). With the head turned, the middle of the screen is where the
+-- player looks. So the setting is borrowed for as long as the head is turned, and only then.
+local borrowed = false
+
+function shots_follow_gun(yes)
+    if yes == borrowed then return end
+    if yes and get_console_cmd(1, "g_aimpos") then return end           -- it is the player's own
+    borrowed = yes
+    exec_console_cmd("g_aimpos " .. (yes and "on" or "off"))
+end
+
+function give_back() shots_follow_gun(false) end
+function is_borrowed() return borrowed end
+
+---------------------------------------------------------------- what the gun is drawn with
+
+local gun = { section = false, fov = 0 }
+
+-- The gun's field of view, the way CHudItem::GetBaseHudFov has it: a share of 83 degrees.
+local function gun_fov(actor)
+    local item = actor:active_item() or actor:active_detector()
+    local section = item and item:section()
+    if section ~= gun.section then
+        gun.section, gun.own, gun.more = section, nil, 0
+        if section then
+            local ini = system_ini()
+            if ini:line_exist(section, "hud_fov") then gun.own = ini:r_float(section, "hud_fov") end
+            if ini:line_exist(section, "hud_fov_addition_modifier") then gun.more = ini:r_float(section, "hud_fov_addition_modifier") end
+        end
+    end
+    if not section then return nil end
+    return (gun.own and gun.own ~= 0 and gun.own or get_console_cmd(2, "hud_fov")) * 83 + gun.more * 83
+end
+
+---------------------------------------------------------------- how far up the player aims
+
+-- The camera a script can see is the one with the last turn on it, so that is worked back. A bodycam engine
+-- tells the aim itself.
+local function aim_up()
+    return head_look_compat.aim_up() or deg(head_look_math.aim_from_view(device().cam_dir.y, last.right, last.above, last.up))
+end
+
+local function no_turn() last.right, last.above = 0, 0 end
+
+---------------------------------------------------------------- the turns
+
+function has_files()
+    local fs = getFS()
+    for _, t in ipairs(TURNS) do
+        -- the engine would end the game over a missing one
+        if not fs:exist("$game_anims$", t.file) then return false, t.file end
+    end
+    return true
+end
+
+local function present()
+    for _, t in ipairs(TURNS) do
+        if not level.check_cam_effector(t.id) then return false end
+    end
+    return true
+end
+
+function remove()
+    if on then
+        on = false
+        for _, t in ipairs(TURNS) do level.remove_cam_effector(t.id) end
+    end
+    no_turn()
+    give_back()
+end
+
+-- Puts all five into the camera, the last one first: the engine sets each new one before the others.
+local function add()
+    if frame - added < 3 then return end
+    on, added = true, frame
+    for i = #TURNS, 1, -1 do
+        local t = TURNS[i]
+        level.add_cam_effector(t.file, t.id, true, "", 0, t.gun, NONE)
+    end
+end
+
+local function set(turn, slope)
+    local strength = slope / ONE
+    if math.abs(strength) < NONE then strength = NONE end
+    if math.abs(strength - 1) < 0.001 then strength = 1.001 end         -- at exactly 1 the engine does it another way
+    level.set_cam_effector_factor(turn.id, strength)
+end
+
+-- Turns the view by so many degrees from the aim. To be called once a frame. shots: should they follow
+-- the gun? Returns what it worked with, for the readout.
+local seen = {}
+function turn(actor, yaw, pitch, roll, shots)
+    frame = frame + 1
+    if yaw == 0 and pitch == 0 and roll == 0 then
+        idle = idle + 1
+        give_back()
+        if idle > 60 or not on then return remove() end                 -- nothing of this mod is left in the camera
+    else
+        idle = 0
+    end
+    if not (on and present()) then
+        no_turn()
+        return add()                                                    -- the next frame has them
+    end
+
+    local up = aim_up()
+    yaw = max(-WIDEST, min(WIDEST, yaw))
+    pitch = max(min(-STEEPEST - up, 0), min(max(STEEPEST - up, 0), pitch))
+    local fov = gun_fov(actor)
+    local ratio = fov and head_look_math.gun_ratio(device().fov, fov) or 1
+    local s = { head_look_math.strengths(rad(up), rad(yaw), rad(pitch), rad(roll), ratio) }
+    for i, t in ipairs(TURNS) do set(t, s[i]) end
+    last.up, last.right, last.above = rad(up), s[6], s[7]
+    shots_follow_gun(shots and fov ~= nil and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM)
+    seen.up, seen.ratio, seen.yaw, seen.pitch, seen.roll = up, ratio, yaw, pitch, roll
+    return seen
+end
+
+-- Another level, another camera: the old one took the turns with it.
+function forget()
+    on, added, idle, last.up = false, -10, 0, 0
+    no_turn()
+    frame, gun.section = 0, false
+    give_back()
+end

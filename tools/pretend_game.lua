@@ -1,0 +1,288 @@
+-- A pretend game for the tests: the camera, the gun and the shots by the rules of the Modded Exes' own
+-- source (xray-monolith 5bfd2f8, December 26, 2026), and just enough of the rest to run the mod's real
+-- scripts on. pretend_game.py loads it. Which file each rule is from is said where it is.
+
+local sin, cos, tan, sqrt, asin, atan2, rad, deg = math.sin, math.cos, math.tan, math.sqrt, math.asin, math.atan2, math.rad, math.deg
+
+W = {
+    now = 5000, dt = 16, started = false, dead = false,
+    yaw = 0, pitch = 0,                                     -- where the mouse has the player aim, in degrees
+    fov = 75, hud_fov = 0.45, zoom = false, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
+    item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
+    aimpos = false, files = {}, bob = 0, engine = "monolith", lag = 0,
+    effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
+}
+
+---------------------------------------------------------------- vectors; X-Ray's are left-handed
+
+local function add(a, k, b) return { a[1] + k * b[1], a[2] + k * b[2], a[3] + k * b[3] } end
+local function dot(a, b) return a[1] * b[1] + a[2] * b[2] + a[3] * b[3] end
+local function cross(a, b) return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] } end
+local function unit(a) local l = sqrt(dot(a, a)) return { a[1] / l, a[2] / l, a[3] / l } end
+
+-- _matrix::setXYZi, as rows i, j, k
+local function turn_of(x, y, z)
+    local h, p, b = -y, -x, -z
+    local ch, cp, cb, sh, sp, sb = cos(h), cos(p), cos(b), sin(h), sin(p), sin(b)
+    return { { ch * cb - sp * sh * sb, -cp * sb, sp * ch * sb + sh * cb }, { sp * sh * cb + ch * sb, cp * cb, sh * sb - sp * ch * cb },
+        { -cp * sh, sp, cp * ch } }
+end
+
+---------------------------------------------------------------- the camera: CameraManager.cpp, ActorEffector.cpp
+
+-- CAnimatorCamEffector::ProcessCam
+local function process(e, c)
+    local m = turn_of(e.turn[1], e.turn[2], e.turn[3])
+    if e.power ~= 1 then
+        for r = 1, 3 do for col = 1, 3 do m[r][col] = r == col and 1 or m[r][col] * e.power end end
+    end
+    local i, j, k = cross(c.n, c.d), c.n, c.d
+    local function row(r) return add(add({ m[r][1] * i[1], m[r][1] * i[2], m[r][1] * i[3] }, m[r][2], j), m[r][3], k) end
+    c.d, c.n = row(3), row(2)
+end
+
+local function normalize(c)
+    c.d, c.n = unit(c.d), unit(c.n)
+    c.r = cross(c.n, c.d)
+    c.n = cross(c.d, c.r)
+end
+
+local function base()                                       -- the first-person camera, where the mouse has it
+    local y, p = rad(W.yaw), rad(W.pitch)
+    return { d = { sin(y) * cos(p), sin(p), cos(y) * cos(p) }, n = { -sin(y) * sin(p), cos(p), -cos(y) * sin(p) } }
+end
+
+-- Runs the effectors; what a hud-affecting one adds goes to the gun's camera too (ProcessCameraEffector)
+function W.camera()
+    local view, gun = base(), base()
+    for _, e in ipairs(W.effectors) do
+        local d, n = view.d, view.n
+        process(e, view)
+        if e.hud then gun.d, gun.n = add(add(gun.d, 1, view.d), -1, d), add(add(gun.n, 1, view.n), -1, n) end
+    end
+    normalize(view)
+    normalize(gun)
+    if W.engine == "bodycam" and W.lag ~= 0 then            -- ComposeView in bodycam_camera_rig.cpp: its own turn, on top
+        process({ turn = turn_of and { 0, rad(W.lag), 0 }, power = 1 }, view)
+        normalize(view)
+    end
+    W.view, W.gun = view, gun
+    -- UpdateDeffered: new ones come in now, each before the rest, and replace one with the same number
+    for _, e in ipairs(W.waiting) do
+        for i, old in ipairs(W.effectors) do
+            if old.id == e.id then table.remove(W.effectors, i) break end
+        end
+        table.insert(W.effectors, 1, e)
+    end
+    W.waiting = {}
+end
+
+local function yaw_pitch(d) return deg(atan2(d[1], d[3])), deg(asin(math.max(-1, math.min(1, d[2])))) end
+
+-- hud_to_world_dir in device.h: where something the gun's camera draws is seen in the world
+local function drawn(d)
+    local v = { r = unit(W.view.r), n = unit(W.view.n), d = W.view.d }      -- build_camera_dir makes them whole again
+    local x, y, z = dot(d, v.r), dot(d, v.n), dot(d, v.d)
+    local ratio = tan(rad(W.fov) / 2) / tan(rad(W.gun_fov()) / 2)
+    return unit(add(add({ v.d[1] * z, v.d[2] * z, v.d[3] * z }, x * ratio, v.r), y * ratio, v.n))
+end
+
+function W.gun_fov()                                        -- CHudItem::GetBaseHudFov
+    local item = W.item or ""
+    local own = W.ini[item .. ".hud_fov"]
+    return ((own and own ~= 0 and own or W.hud_fov) + (W.ini[item .. ".hud_fov_addition_modifier"] or 0)) * 83
+end
+
+-- What a test looks at: angles from straight ahead (0, 0), right and up positive
+function W.look()
+    local v, r = W.view, {}
+    r.view_yaw, r.view_pitch = yaw_pitch(v.d)
+    r.gun_yaw, r.gun_pitch = yaw_pitch(drawn(W.gun.d))      -- where the gun seems to point, on the screen
+    -- where a shot goes: along the gun with g_aimpos, else at the middle of the screen (CHudItem::Ray)
+    if W.aimpos then r.shot_yaw, r.shot_pitch = r.gun_yaw, r.gun_pitch else r.shot_yaw, r.shot_pitch = r.view_yaw, r.view_pitch end
+    local level = unit(cross({ 0, 1, 0 }, v.d))             -- how far the horizon is off level
+    r.tilt = deg(math.atan2(-dot(v.n, level), dot(v.n, cross(v.d, level)))) * -1
+    r.turns = #W.effectors
+    return r
+end
+
+---------------------------------------------------------------- one frame
+
+local callbacks = {}
+local function send(name, ...)
+    for _, f in ipairs(callbacks[name] or {}) do f(...) end
+end
+W.send = send
+
+function W.frame()
+    W.now = W.now + W.dt
+    if W.main_menu then return end                          -- the game stands still behind its menu
+    axr_main.weapon_is_zoomed = W.zoom
+    if W.tracker then W.tracker(W.now) end
+    if not W.started then
+        W.started = true
+        send("actor_on_first_update")
+    end
+    if not W.dead then send("actor_on_update") end
+    W.camera()
+    if W.dead then return end
+    local t = W.look()
+    t.t, t.aimpos = W.now, W.aimpos
+    W.trace[#W.trace + 1] = t
+end
+
+function W.press(dik) send("on_key_press", dik) end
+function W.open_menu(yes)
+    W.main_menu = yes
+    send(yes and "main_menu_on_init" or "main_menu_on_quit")
+end
+function W.leave()                                          -- another level: a new camera
+    send("actor_on_net_destroy")
+    W.effectors, W.waiting, W.started = {}, {}, false
+end
+function W.die()
+    send("actor_on_before_death", 0, { ret_value = true })
+    W.dead = true
+end
+
+---------------------------------------------------------------- what scripts see
+
+function time_global() return W.now end
+function printf(fmt, ...)
+    local args, i = { ... }, 0
+    for n = 1, select("#", ...) do assert(type(args[n]) ~= "table", "a table in the log") end
+    W.log[#W.log + 1] = (fmt:gsub("%%s", function() i = i + 1 return tostring(args[i]) end))
+end
+function RegisterScriptCallback(name, f)
+    callbacks[name] = callbacks[name] or {}
+    table.insert(callbacks[name], f)
+end
+function get_console_cmd(kind, name)
+    if kind == 1 and name == "g_aimpos" then return W.aimpos end
+    if kind == 2 and name == "hud_fov" then return W.hud_fov end
+    error("unknown console variable " .. tostring(name))
+end
+function exec_console_cmd(cmd)
+    local to = assert(cmd:match("^g_aimpos (o%a+)$"), "unknown command " .. cmd)
+    assert(to == "on" or to == "off", cmd)
+    W.aimpos = to == "on"
+    W.commands[#W.commands + 1] = cmd
+end
+local function find(id)
+    for _, e in ipairs(W.effectors) do if e.id == id then return e end end
+end
+level = {
+    -- level_script.cpp:893. A power of 0 isn't set, so it stays 1.
+    add_cam_effector = function(file, id, cyclic, callback, fov, hud, power)
+        local turn = W.files[file]
+        if not turn then W.fatal = "Can't find motion file '" .. file .. "'." error("FATAL: " .. W.fatal) end
+        assert(cyclic == true and callback == "" and fov == 0 and type(hud) == "boolean", "not a turn that stays")
+        W.waiting[#W.waiting + 1] = { id = id, turn = turn, hud = hud, power = power ~= 0 and power or 1 }
+        W.added = (W.added or 0) + 1
+    end,
+    remove_cam_effector = function(id)
+        for i, e in ipairs(W.effectors) do if e.id == id then table.remove(W.effectors, i) return end end
+    end,
+    set_cam_effector_factor = function(id, power)
+        assert(power == power and math.abs(power) < 1e6, "strength " .. tostring(power))
+        local e = find(id)
+        if e then e.power = power end
+    end,
+    check_cam_effector = function(id) return find(id) ~= nil end,
+    get_active_cam = function() return W.cam end,
+    actor_freelook_state = function() return W.freelook end,
+}
+function getFS()
+    return { exist = function(_, where, file)
+        assert(where == "$game_anims$", where)
+        return W.files[file] and {} or nil
+    end }
+end
+function system_ini()
+    return {
+        line_exist = function(_, section, key) return W.ini[section .. "." .. key] ~= nil end,
+        r_float = function(_, section, key) return assert(W.ini[section .. "." .. key], "FATAL: no line " .. key) end,
+    }
+end
+function device()
+    local d = W.view and W.view.d or base().d
+    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, fov = W.fov }
+end
+axr_main = { weapon_is_zoomed = false }
+actor_menu = {
+    set_msg = function(kind, text, seconds) assert(kind == 1 and type(text) == "string" and seconds > 0) W.says[#W.says + 1] = text end,
+    is_hud_free = function() return not W.menu end,
+}
+game = { translate_string = function(id) return W.strings[id] or id end }
+db = { actor = {
+    alive = function() return not W.dead end,
+    is_talking = function() return W.talking end,
+    get_attached_vehicle = function() return W.vehicle and {} or nil end,
+    active_item = function() return W.item and { section = function() return W.item end } or nil end,
+    active_detector = function() return nil end,
+} }
+
+-- The bodycam engines' tables (bodycam_script.cpp, first_person_transform.cpp)
+function W.make_bodycam(mode, camera)
+    W.engine = "bodycam"
+    bodycam = {
+        get_active_motion_mode = function() return mode end,
+        get_bool = function(name, fallback) if name == "camera_decoupling_enable" then return camera end return fallback end,
+    }
+    first_person = {
+        pose = function() return { forward = { x = 0, y = 0, z = 1 } } end,
+        get_pose = function(name, slot, bone, pose)
+            assert(name == "camera_aim" and slot == -1 and bone == "")
+            pose.forward.y = sin(rad(W.pitch))
+            return true
+        end,
+    }
+end
+
+---------------------------------------------------------------- Windows: kernel32, with real memory behind it
+
+local ffi = require("ffi")
+local real_load = ffi.load
+W.opened, W.closed, W.looks = 0, 0, 0
+ffi.load = function(name)
+    if name ~= "kernel32" then return real_load(name) end
+    if W.no_kernel then error("no kernel32") end
+    return {
+        head_look_open = function(access, inherit, file)
+            assert(access == 4 and inherit == 0 and file == "FT_SharedMem")
+            W.looks = W.looks + 1
+            if not W.memory then return nil end
+            W.opened = W.opened + 1
+            return ffi.cast("void*", 1234)
+        end,
+        head_look_map = function(file, access, high, low, size)
+            assert(access == 4 and high == 0 and low == 0 and size == 108, "size " .. tostring(size))
+            return ffi.cast("void*", ffi.cast("uintptr_t", W.memory))
+        end,
+        head_look_unmap = function() W.closed = W.closed + 1 return 1 end,
+        head_look_close = function() return 1 end,
+    }
+end
+
+---------------------------------------------------------------- the mod's scripts, as the game loads them
+
+local source = {}
+function W.load(name, code)
+    source[name] = code
+end
+local function run(name)
+    local env = setmetatable({}, { __index = _G })
+    rawset(_G, name, env)
+    local f = assert(loadstring(source[name], "@" .. name))
+    setfenv(f, env)
+    f()
+    return env
+end
+setmetatable(_G, { __index = function(_, name) if source[name] and not rawget(_G, name) then return run(name) end end })
+ui_mcm = { get = function(path) return W.options[path] end }
+function W.begin(names)
+    for _, name in ipairs(names) do
+        local env = rawget(_G, name) or run(name)
+        if rawget(env, "on_game_start") then env.on_game_start() end
+    end
+end

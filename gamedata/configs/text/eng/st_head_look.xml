@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="ui_mcm_menu_head_look">
+		<text>Head Look</text>
+	</string>
+	<string id="ui_mcm_head_look_about">
+		<text>Turn your head and the view turns, while the gun stays on your aim. It takes a head tracker and the free program OpenTrack, with its output set to freetrack 2.0 Enhanced. Without a tracker the game plays as usual. To see it without one, turn on the pretend head below.</text>
+	</string>
+	<string id="ui_mcm_head_look_on">
+		<text>Head Look</text>
+	</string>
+	<string id="ui_mcm_head_look_on_desc">
+		<text>The view follows your head.</text>
+	</string>
+	<string id="ui_mcm_head_look_feel">
+		<text>Feel</text>
+	</string>
+	<string id="ui_mcm_head_look_feel_desc">
+		<text>How the view follows your head. Automatic takes Follow, or Bodycam if you play on one of the bodycam engines. Follow turns the view all the time. Glance turns it only once your head is turned a good way, then far. Bodycam is calmer and tilts a little. My own takes the sliders below.</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_auto">
+		<text>Automatic</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_follow">
+		<text>Follow</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_glance">
+		<text>Glance</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_bodycam">
+		<text>Bodycam</text>
+	</string>
+	<string id="ui_mcm_lst_head_look_own">
+		<text>My own</text>
+	</string>
+	<string id="ui_mcm_head_look_center_key">
+		<text>Center key</text>
+	</string>
+	<string id="ui_mcm_head_look_center_key_desc">
+		<text>Press it while you look straight at the screen: that is ahead from then on, until you leave the game.</text>
+	</string>
+	<string id="ui_mcm_head_look_pause_key">
+		<text>Pause key</text>
+	</string>
+	<string id="ui_mcm_head_look_pause_key_desc">
+		<text>Stops the view from following your head until you press it again.</text>
+	</string>
+	<string id="ui_mcm_head_look_test_heading">
+		<text>Setting up</text>
+	</string>
+	<string id="ui_mcm_head_look_show">
+		<text>Show the values on screen</text>
+	</string>
+	<string id="ui_mcm_head_look_show_desc">
+		<text>For setting up and testing: where the head's position comes from, how often it changes, how far your head and the view are turned, and why the view is at rest. The game's log gets the same once a second.</text>
+	</string>
+	<string id="ui_mcm_head_look_demo">
+		<text>Pretend head</text>
+	</string>
+	<string id="ui_mcm_head_look_demo_desc">
+		<text>A pretend head looks left, right, up and down in place of yours. It needs no tracker.</text>
+	</string>
+	<string id="ui_mcm_head_look_fight_heading">
+		<text>In a fight</text>
+	</string>
+	<string id="ui_mcm_head_look_shots">
+		<text>Shots follow the gun</text>
+	</string>
+	<string id="ui_mcm_head_look_shots_desc">
+		<text>While your head is turned, shots go where the gun points and the crosshair shows it. For that the mod turns on g_aimpos, one of the 3D Ballistics settings, and puts it back as soon as you look ahead. Off: shots go to the middle of the screen, where you look.</text>
+	</string>
+	<string id="ui_mcm_head_look_aim_strength">
+		<text>Left while aiming (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_aim_strength_desc">
+		<text>How much of the turn is left while you aim down the sights. At 0 the view goes back to the sights.</text>
+	</string>
+	<string id="ui_mcm_head_look_own_heading">
+		<text>My own feel</text>
+	</string>
+	<string id="ui_mcm_head_look_deadzone">
+		<text>Dead zone (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_deadzone_desc">
+		<text>Your head can turn this far before the view does.</text>
+	</string>
+	<string id="ui_mcm_head_look_start">
+		<text>A glance begins at (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_start_desc">
+		<text>The view turns only once your head is turned this far, and goes back when you turn it back. At 0 the view follows all the time.</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_strength">
+		<text>Strength, sideways (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_strength_desc">
+		<text>At 200 the view turns twice as far as your head, so you can still see the screen.</text>
+	</string>
+	<string id="ui_mcm_head_look_pitch_strength">
+		<text>Strength, up and down (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_roll_strength">
+		<text>Strength, tilting (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_roll_strength_desc">
+		<text>How much the view tilts with your head. At 0 the horizon stays level.</text>
+	</string>
+	<string id="ui_mcm_head_look_yaw_most">
+		<text>Furthest turn, sideways (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_pitch_most">
+		<text>Furthest turn, up and down (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_smooth">
+		<text>Smoothing (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_smooth_desc">
+		<text>Higher is steadier and slower. OpenTrack has its own smoothing, and both add up.</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_heading">
+		<text>If a direction is the wrong way around</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_yaw">
+		<text>Swap left and right</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_pitch">
+		<text>Swap up and down</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_roll">
+		<text>Swap the tilt</text>
+	</string>
+	<string id="st_head_look_centered">
+		<text>Head Look: this is straight ahead now</text>
+	</string>
+	<string id="st_head_look_paused">
+		<text>Head Look: paused</text>
+	</string>
+	<string id="st_head_look_resumed">
+		<text>Head Look: on again</text>
+	</string>
+</string_table>
