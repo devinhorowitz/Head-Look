@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Documentation only:** the reader has now passed its test on a real Windows 11, and Testing says what to expect when
+  `g_aimpos` is already on and with other fields of view.
+
 ## 0.1.0 — 2026-12-27
 
 The first version. Tested outside the game only.

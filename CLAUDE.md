@@ -7,7 +7,7 @@ seen it run in the game yet.** Your job is to try it, fix it and tune it.
 ## Start here
 
 1. Pull, then `python tools/build.py` (needs Python 3 and `pip install lupa`). Every test should pass. On Windows
-   `test_windows.py` also tries the real shared memory, which has not been done on a real Windows yet.
+   `test_windows.py` also tries the real shared memory; it passed on Devin's Windows 11 on 2026-12-29. Close OpenTrack first.
 2. Close the game and Mod Organizer, then `python tools/build.py --install "<Mod Organizer's mods folder>"`. In Mod
    Organizer, refresh, turn on **Head Look** and put it low in the list.
 3. Go through [docs/TESTING.md](docs/TESTING.md) from the top, with Devin at the game. **Step 2, the pretend head, comes
@@ -18,7 +18,7 @@ seen it run in the game yet.** Your job is to try it, fix it and tune it.
 
 | | |
 |---|---|
-| **Checked by running it** | The turning math against numbers from the engine's own matrix code. The settings, keys and states in a pretend game. OpenTrack's memory layout, and reading it through real Windows calls under Wine |
+| **Checked by running it** | The turning math against numbers from the engine's own matrix code. The settings, keys and states in a pretend game. OpenTrack's memory layout, and reading it through real Windows calls, under Wine and on Windows 11 (with `fake_tracker.py`, not OpenTrack itself) |
 | **Read in the engine's code, not run** | That the turns can be set in every frame, that the gun follows only two of them, that `g_aimpos` sends shots along the barrel, that the bodycam engine adds its movement on top |
 | **Guesses** | The feels and all defaults. The direction of the tilt. How the crosshair, scopes and guns close to a wall behave. How much delay there is |
 

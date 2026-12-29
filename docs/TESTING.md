@@ -5,6 +5,13 @@ lines. Start with a save in a quiet, open place, a rifle and a pistol, and **no 
 
 Before the first run, write down what `g_aimpos` is: type it in the console, or look in `appdata/user.ltx`.
 
+**Devin's PC, 2026-12-29, before the first run** (from `user.ltx`, the log and Mod Organizer):
+
+- `g_aimpos on`, so the mod has nothing to borrow: `shots` should say `as set in the game` even with the head turned.
+- `fov 80`, `hud_fov 0.65`: `gun x` should be about 1.65 for a gun without a `hud_fov` of its own.
+- Modded Exes 2026.12.21. The profile `G.A.M.M.A` has the bodycam mods off: use it for steps 1 to 7. The profile
+  `Bodycam` has them on, for step 8.
+
 ## Reading the values
 
 Turn on **Show the values on screen**. Two lines:
@@ -18,9 +25,9 @@ Turn on **Show the values on screen**. Two lines:
 | `changes a second` | How often it really changes. An Eye Tracker 5 gives about 33 |
 | `head`, `view` | Degrees: L/R left and right, U/D up and down, l/r tilt |
 | `aim` | How far up or down the gun points. **It must not move while only the head does** |
-| `gun x` | How much further the gun would move than the view without the correction |
-| `shots` | `at the gun (borrowed)` while the head is turned; `as set in the game` otherwise |
-| instead of `view` | Why it is at rest: `off`, `no pose`, `paused`, `menu`, `talking`, `vehicle`, `third person`, `free look`, `asked by ...` |
+| `gun x` | How much further the gun would move than the view without the correction. It depends on `fov`, `hud_fov` and the gun: 2.27 is for 75 and 0.45 |
+| `shots` | `at the gun (borrowed)` while the head is turned and `g_aimpos` was off; `as set in the game` otherwise, also if it was on already |
+| instead of `view` | `at rest` when there is nothing to turn, or why it may not: `off`, `no pose`, `paused`, `menu`, `talking`, `vehicle`, `third person`, `free look`, `asked by ...` |
 
 The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines:
 
@@ -49,6 +56,9 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
 ## 3. The shots
+
+If your own `g_aimpos` is on, the borrowing is never tried. So go through this step twice: with it on, then with
+`g_aimpos off` typed in the console. Put your own setting back at the end.
 
 - [ ] From the hip, head turned: holes are where the gun points, not in the middle of the screen. Try a wall at
       5 and at 50 meters.
