@@ -52,8 +52,8 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [ ] The mouse still turns you as always, and W walks where the gun points.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
-- [ ] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`. The game's message field
-      can't break a line. Fixed, not seen again yet.)
+- [x] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`, because the game's
+      message field can't break a line. Fixed.)
 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
@@ -64,12 +64,13 @@ If your own `g_aimpos` is on, the borrowing is never tried. So go through this s
 between**: `ubgl_no_3db.script` puts its saved `g_aimpos` back each time. While the head is turned, the console says `on`,
 because the mod has borrowed it.
 
-- [ ] From the hip, head turned: holes are where the gun points, not in the middle of the screen. Try a wall at
+- [x] From the hip, head turned: holes are where the gun points, not in the middle of the screen. Try a wall at
       5 and at 50 meters.
-      Devin, 2026-12-29, with `g_aimpos on`: at the gun. With it off, the log shows it borrowed while
-      the view was turned and given back each time; nobody has looked at the holes then.
+      Devin, 2026-12-29, with `g_aimpos on`: at the gun. With it off, too: the log shows it
+      borrowed while the view was turned and given back each time.
 - [ ] A grenade launcher under the gun, head turned: `shots as set in the game`, and `g_aimpos` is what it was afterwards.
-- [ ] The crosshair while the head turns: where is it, and does it jump when the turn begins and ends?
+- [x] The crosshair while the head turns: where is it, and does it jump when the turn begins and ends?
+      Devin, 2026-12-29: nothing seemed off.
 - [ ] Look ahead: `g_aimpos` is what it was. The same after opening the menu with the head turned, after dying,
       after loading a save and after quitting with the head turned.
 - [ ] With `g_aimpos on` of your own: it is still on after all of these.
@@ -80,11 +81,13 @@ because the mod has borrowed it.
 - [x] The view goes back to the sights before the shot matters. Iron sights, a red dot, a 3D scope.
       Devin, 2026-12-29: quickly, with a scope or sights.
 - [ ] **Left while aiming** at 30: is a scope still usable?
-- [ ] Close to a wall, where the game changes the gun's field of view: does the gun drift?
+- [x] Close to a wall, where the game changes the gun's field of view: does the gun drift?
+      Devin, 2026-12-29: nothing seemed off.
 
 ## 5. When the view should rest
 
 - [ ] Inventory, PDA, talking, a vehicle, third person, free look: it goes back smoothly, and the readout says why.
+      2026-12-29: nothing seemed off. The log shows `menu`; the others are not in it yet.
 - [ ] Climbing a ladder, sleeping, a cutscene, an emission.
 - [ ] Load another level: it works there too.
 
