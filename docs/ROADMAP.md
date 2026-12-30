@@ -5,9 +5,17 @@ In this order, and only once the list in [Testing](TESTING.md) is through.
 1. **Fix what the testing shows**, and set the defaults by feel.
 2. **Bodycam, joined up.** On the bodycam engine, one dead zone for the gun and the head, instead of two that add up.
    Its settings can be read with `bodycam.get_float`.
-3. **Leaning with the head.** The camera's animations can also move it, and their strength works on that too. The reader
-   already has `x`, `y` and `z`, but their directions are unchecked. It needs a ray to the side, so that the head stays
-   out of walls: the STALKER 2 mod learned that the hard way.
+3. **Leaning with the head: Devin's wish, 2026-12-29.** Tilt your head and the character leans, as with Q and E. Better than
+   moving the camera ourselves, because the body leans too and the engine keeps the head out of walls. Read in the engine
+   at `5bfd2f8` and not run:
+   - `level.hold_action(bind_to_dik(key_bindings.kL_LOOKOUT))` in every frame leans as the held key does, unless the toggle
+     setting `g_lookout_toggle` is on or free look is (`ActorInput.cpp`).
+   - `db.actor:set_actor_lookout_coef(share)` sets how far, so the lean can follow the tilt. It has to be given back like
+     `g_aimpos`, or Q and E lean less.
+   - `cam_Lookout` in `ActorCameras.cpp` stops the lean at a wall.
+   - Needs a dead zone of its own, since a head tilts a little whenever it turns, and `roll_strength` at 0 beside it.
+   - **First:** a full lean tilts the game's own camera by about 11 degrees, and `strengths()` takes it for level. See whether
+     the gun stays on the aim with Q or E held and the head turned, and teach the pretend game that tilt.
 4. **The headlamp follows the head.** `Torch.cpp` takes the aim, so this needs a change to the engine.
 5. **A version inside the engine**, if the scripts turn out not to be smooth or exact enough. It would read the pose right
    before a frame is drawn, draw the gun without the five turns, and shoot along the barrel without `g_aimpos`. Work
