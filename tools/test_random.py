@@ -11,11 +11,13 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, CORE, LEAN, Failed, Game, run  # noqa: E402
+from pretend_game import CAMERA, CORE, LAMP, LEAN, Failed, Game, run  # noqa: E402
 
 MUTANTS = {
     "the lean isn't given back": (LEAN, "    if full then actor:set_actor_lookout_coef(full) end\n", ""),
     "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
+    "the lamp has two beams": (LAMP, "    torch:update_torch()\n", ""),
+    "the lamp goes dark": (LAMP, "if torch and torch:id() == hidden then torch:enable_torch(true) end", ""),
     "the view is flung": (CORE, "local FASTEST = 600", "local FASTEST = 6000"),
     "the gun leaves the aim": (CAMERA, "gun_ratio(device().fov, fov)", "gun_ratio(75, fov)"),
 }
@@ -36,6 +38,11 @@ class Player:
         engine = ENGINES[seed % len(ENGINES)]
         self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
         self.w = self.g.w
+        self.g.do("""
+            W.make_torch()
+            for k, v in pairs({ light_section = "lamp" }) do W.ini["device_torch." .. k] = v end
+            for k, v in pairs({ range_r2 = 25, spot_angle = 60, color_r2 = "1,0.9,0.9,0.9", omni_range_r2 = 0.75, omni_color_r2 = "0.5,0.4,0.4,0.1" }) do W.ini["lamp." .. k] = v end
+        """)
         self.last = self.w.now
         self.tilt = 10                                      # the farthest so far; the pretend head's to begin with
         self.kept = None                                    # the view, less the aim, in the last frame
@@ -103,7 +110,7 @@ class Player:
             ("yaw_most", r.choice((10, 75))), ("pitch_most", r.choice((5, 60))), ("roll_strength", r.choice((0, 100))), ("smooth", r.choice((0, 40, 100))),
             ("start", r.choice((0, 30))), ("soft_center", r.choice((0, 20))), ("yaw_strength", r.choice((25, 600))), ("invert_yaw", r.random() < 0.5),
             ("lean_start", r.choice((5, 30))), ("lean_full", r.choice((10, 45))), ("demo", r.random() < 0.3), ("show", r.random() < 0.5),
-            ("head", r.random() < 0.7), ("arms", r.random() < 0.7), ("arms_down", r.choice((5, 18, 60))), ("arms_left", r.choice((10, 50, 75))), ("head_size", r.choice((50, 250)))))
+            ("head", r.random() < 0.7), ("lamp", r.random() < 0.8), ("arms", r.random() < 0.7), ("arms_down", r.choice((5, 18, 60))), ("arms_left", r.choice((10, 50, 75))), ("head_size", r.choice((50, 250)))))
         self.done[-1] += " %s=%s" % (name, value)
         self.g.option(**{name: value})
         if name in ("gaze", "aim_strength"):
@@ -128,13 +135,29 @@ class Player:
         self.w.leave()
         self.w.lean = 0
         self.w.lean_coef = 1
+        self.w.shines = self.w.lit                          # another lamp to the engine, spawned as it was saved
         self.kept = None
+
+    def lamp(self):
+        """The headlamp: switched, changed for another, taken off, or flickering."""
+        w, what = self.w, self.r.choice(("on", "on", "off", "another", "none", "flicker", "steady"))
+        self.done[-1] += " " + what
+        if what == "none":
+            w.torch, w.lit = None, False
+        elif what in ("flicker", "steady"):
+            w.flicker = what == "flicker"
+        else:
+            if what == "another" or not w.torch:
+                w.torch_id = self.r.randint(100, 60000)
+                self.g.do("W.make_torch()")
+            if w.lit != (what != "off"):                    # item_device.script asks first, too
+                w.torch.enable_torch(None, what != "off")
 
     def slow(self):
         self.w.dt = self.r.choice((4, 7, 16, 16, 33, 120, 400))
 
     ACTIONS = [turn_head] * 6 + [straight] * 2 + [sights] * 4 + [option] * 4 + [finger] * 2 + [key] * 2 + [
-        tracker, gun, state, state, camera, main_menu, setting, wall, sprint, level, slow]
+        lamp, lamp, tracker, gun, state, state, camera, main_menu, setting, wall, sprint, level, slow]
 
     # ------------------------------------------------------------------ what must hold
 
@@ -168,6 +191,9 @@ class Player:
             if across > 0.6 or abs(look.gun_pitch - w.pitch) > 0.6:
                 self.fail("the gun left the aim", across, look.gun_pitch - w.pitch)
         self.was_fov = w.fov
+        beam = w.beam()
+        if beam.own + beam.mine != (1 if w.lit else 0):
+            self.fail("the headlamp's beams", w.lit, beam.own, beam.mine)
         if not -0.001 <= w.lean_coef <= 1:
             self.fail("the lean's number", w.lean_coef)
 

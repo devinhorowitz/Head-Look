@@ -77,6 +77,10 @@ If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. Th
 
 - [ ] **The arms.** With a rifle in hand, look left and down: no open end of a sleeve shows, and the view slows down gently. The
       same with a pistol, and with another outfit. Empty hands: the view goes further, without a jerk as the gun comes out.
+- [ ] **The headlamp.** In the dark, with the headlamp on, turn your head: its light goes where you look, as bright and wide as
+      with the option off, and there is one beam, not two. Then, with a flashlight in the hand, and with a light or laser on the
+      gun: those stay with the gun, so you light two places. Switch the headlamp off and on, turn OpenTrack off and on, look
+      from outside, and load a save with the lamp on: never two beams, never none. In an emission it flickers as ever.
 
 ## 3. The shots
 

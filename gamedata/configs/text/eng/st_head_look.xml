@@ -87,6 +87,15 @@
 	<string id="ui_mcm_head_look_head_y_desc">
 		<text>0 is the top, 100 the bottom.</text>
 	</string>
+	<string id="ui_mcm_head_look_lamp_heading">
+		<text>Lights</text>
+	</string>
+	<string id="ui_mcm_head_look_lamp">
+		<text>The headlamp follows your head</text>
+	</string>
+	<string id="ui_mcm_head_look_lamp_desc">
+		<text>It shines where you look, as a lamp on your forehead does. A flashlight in your hand and a light on your gun stay with those, so you can point two lights two ways. Off: the headlamp shines where you aim.</text>
+	</string>
 	<string id="ui_mcm_head_look_arms_heading">
 		<text>Your arms</text>
 	</string>

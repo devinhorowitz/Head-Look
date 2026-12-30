@@ -6,6 +6,9 @@ Found outside the game, by thousands of games of random play and by the tests of
 
 - **It tells you when no tracking data comes in**, from OpenTrack or any other program that sends it the same way: with a
   message in the game, on the gray head for as long as it lasts, and at the top of the options page, also in the main menu.
+- **Your headlamp shines where you look**, as a lamp on your forehead does. A flashlight in your hand, and a light or laser
+  on your gun, still point where you aim, so you have two lights to point two ways. It is on by default, under **Lights** in
+  the options. While electricity in the air makes lamps flicker, the headlamp points where you aim, as before.
 - **You no longer see where your arms end.** With something in your hands, the view turns less far down and to the left,
   where the open end of a sleeve could show. It slows down gently, without a stop. It is on by default, and you can set
   both limits, or turn it off, under **Your arms** in the options.

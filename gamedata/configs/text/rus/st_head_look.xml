@@ -87,6 +87,15 @@
 	<string id="ui_mcm_head_look_head_y_desc">
 		<text>0 — верх, 100 — низ.</text>
 	</string>
+	<string id="ui_mcm_head_look_lamp_heading">
+		<text>Свет</text>
+	</string>
+	<string id="ui_mcm_head_look_lamp">
+		<text>Налобный фонарь следует за головой</text>
+	</string>
+	<string id="ui_mcm_head_look_lamp_desc">
+		<text>Он светит туда, куда вы смотрите, как настоящий фонарь на лбу. Фонарь в руке и на оружии остаются с ними, поэтому светить можно сразу в две стороны. Выкл.: налобный фонарь светит туда, куда вы целитесь.</text>
+	</string>
 	<string id="ui_mcm_head_look_arms_heading">
 		<text>Ваши руки</text>
 	</string>

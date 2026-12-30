@@ -62,6 +62,22 @@ than 0.5 degrees with a gun in hand. It gives it back when the head is straight,
 game writes `user.ltx` from there), at death, at the end of a level and after an error. A player's own `on` is
 never touched.
 
+## Two lights
+
+A headlamp belongs to the head. A flashlight in the hand and a light or laser on the gun belong to the hands, and the engine
+draws and points those with the gun, which this mod keeps on the aim. Nothing has to be done for them.
+
+The headlamp is different: `CTorch::Update` in `Torch.cpp` points it where the mouse aims, and no script can change that. So
+`head_look_lamp.script` shines a light of its own (`script_light`) along the view, with the settings of the lamp that is
+worn: range, cone, color, picture, and the player's own section (`_actor`) if a mod has one. It hides the lamp's own light
+meanwhile. The engine can do that for a lamp that flickers: `set_color_animator` with a chance of 100 in 100 and no delay turns
+the light over in the next update, and `update_torch` is one. The lamp itself stays on, so its battery drains, enemies see it,
+and other mods find it as it was. Every second it is hidden again, in case something has put its light back.
+
+The lamp is the game's again without a pose from the head, in third person, while `level_environment` lets lamps flicker, with
+the option off, and after an error here. The engine draws a small glow at the lamp too, which the player can't see in first
+person; this mod has none.
+
 ## Where the arms end
 
 The game's arms are made for a view that looks ahead. They stop just outside it, and a turn to the left and down shows the open

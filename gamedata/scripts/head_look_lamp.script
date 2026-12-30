@@ -1,0 +1,116 @@
+--[[
+    Head Look: the headlamp shines where the player looks. A light in the hand or on the gun stays with those.
+
+    The engine aims the headlamp where the mouse aims (CTorch::Update in Torch.cpp), and no script can change that. So
+    this shines a light of its own that is just like the lamp's, along the view, and hides the lamp's while it does. To the
+    game the lamp stays on: its battery drains, and enemies see it. Without a pose from the head, the lamp is the game's.
+]]
+
+local ABOVE, AHEAD = 0.1, 0.05  -- where the lamp sits, in meters from the eyes
+local AGAIN = 1000              -- ms: the game's own light is hidden anew this often, in case something has put it back
+local SLOT = 10                 -- the inventory's slot for a headlamp
+
+local spot, omni                -- this mod's lights
+local hidden, hidden_at         -- the lamp whose own light is hidden, by its number, and since when
+
+local function read(section, key, kind)
+    local ini = system_ini()
+    if ini:line_exist(section, key) then return ini["r_" .. kind](ini, section, key) end
+end
+local function number(...) return read(...) or 0 end
+
+-- which settings a lamp has, as CTorch::LoadLightParams finds them: the player's may differ from everybody else's
+local function settings(torch)
+    local section = read(torch:section(), "light_section", "string") or "torch_definition"
+    local own = section .. "_actor"
+    return system_ini():section_exist(own) and own or section
+end
+
+local function color(section, key)
+    local c = {}
+    for n in (read(section, key, "string") or ""):gmatch("[%d%.]+") do c[#c + 1] = tonumber(n) end
+    return fcolor():set(c[1] or 1, c[2] or 1, c[3] or 1, c[4] or 1), ((c[1] or 1) + (c[2] or 1) + (c[3] or 1)) / 3
+end
+
+local function light(section, prefix, kind)
+    local l = script_light()
+    l.enabled = false                                                   -- it is born shining
+    l.type = kind
+    l.hud_mode = false
+    l.shadow = prefix == ""
+    l.range = number(section, prefix .. "range_r2", "float")
+    local c, bright = color(section, prefix .. "color_r2")
+    l.color = c
+    if prefix == "" then
+        l:set_cone(math.rad(number(section, "spot_angle", "float")))
+        local texture = read(section, "spot_texture", "string")
+        if texture then l.texture = texture end
+        if read(section, "volumetric", "bool") then
+            l.volumetric = true
+            for _, what in ipairs({ "volumetric_quality", "volumetric_intensity", "volumetric_distance" }) do
+                l[what] = read(section, what, "float") or 1
+            end
+        end
+        pcall(function() l.player_light = true end)                     -- for the shaders; not every engine has it
+        local animation = read(section, "color_animator", "string")
+        if animation and animation ~= "empty" and animation ~= "" then l.lanim_brightness, l.lanim = bright / 255, animation end
+    end
+    return l
+end
+
+-- Puts out the lamp's light, but not the lamp. The engine has that for a lamp that flickers: a chance of 100 in 100,
+-- without delay, turns the light over once in each update, and here is one update.
+local function hide(torch, now)
+    local own = read(settings(torch), "color_animator", "string") or "empty"
+    torch:enable_torch(true)                                            -- it is on already: this only makes sure its light is too
+    torch:set_color_animator(own, true, 100, 0, 0)
+    torch:update_torch()
+    torch:set_color_animator(own, false, 0, 0, 0)
+    hidden, hidden_at = torch:id(), now
+end
+
+local function dark()
+    if spot then spot.enabled, omni.enabled = false, false end
+    spot, omni = nil, nil
+end
+
+local function the_lamp(actor)
+    local torch = actor:item_in_slot(SLOT)
+    return torch and torch:torch_enabled() and torch or nil
+end
+
+-- Gives the lamp its own light back. Without the player, only this mod's goes out: the lamp itself is gone.
+function let_go(actor)
+    dark()
+    if not hidden then return end
+    local torch = actor and the_lamp(actor)
+    if torch and torch:id() == hidden then torch:enable_torch(true) end
+    hidden = nil
+end
+
+local function cross(a, b)
+    return vector():set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+end
+
+-- To be called once a frame. yes: is there a head to follow?
+function follow(actor, yes, now)
+    local torch = yes and level.get_active_cam() == 0 and not head_look_compat.flickers() and the_lamp(actor)
+    if not (torch and torch.update_torch) then return let_go(actor) end
+    local id = torch:id()
+    if id ~= hidden then
+        dark()
+        local section = settings(torch)
+        spot, omni = light(section, "", 2), light(section, "omni_", 1)
+        hide(torch, now)
+    elseif now - hidden_at > AGAIN then
+        hide(torch, now)
+    end
+    local view = device()
+    local eyes, dir, top = view.cam_pos, view.cam_dir, view.cam_top
+    local at = vector():set(eyes.x + dir.x * AHEAD + top.x * ABOVE, eyes.y + dir.y * AHEAD + top.y * ABOVE, eyes.z + dir.z * AHEAD + top.z * ABOVE)
+    spot:set_position(at)
+    spot:set_direction(vector():set(dir.x, dir.y, dir.z), cross(top, dir))
+    spot.enabled = true
+    omni:set_position(at)
+    omni.enabled = omni.range > 0
+end

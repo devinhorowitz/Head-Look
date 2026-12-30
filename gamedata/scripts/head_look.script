@@ -39,6 +39,7 @@ DEFAULTS = {                    -- the options page takes them from here
     arms = true,                -- the view stays where the arms look whole, with something in the hands
     arms_down = 18,             -- so many degrees down, straight ahead; less to the left, more to the right
     arms_left = 50,             -- ... and so many to the left, where it can't look down at all
+    lamp = true,                -- the headlamp shines where the player looks, head_look_lamp.script
     invert_yaw = false,
     invert_pitch = false,
     invert_roll = false,
@@ -181,6 +182,17 @@ local function show_head(...)
     pcall(head_look_head.hide)
 end
 
+-- nor may a lamp that fails take the view with it: the lamp is the game's then
+local no_lamp = false
+local function shine(actor, ...)
+    if no_lamp then return end
+    local ok, err = pcall(head_look_lamp.follow, ...)
+    if ok then return end
+    no_lamp = true
+    printf("![Head Look %s] the headlamp stays with the aim after an error: %s", VERSION, err)
+    pcall(head_look_lamp.let_go, actor)
+end
+
 local filters = { yaw = {}, pitch = {}, roll = {} }
 local view = { yaw = 0, pitch = 0, roll = 0 }
 local head = { yaw = 0, pitch = 0, roll = 0 }   -- how the player's is turned, smoothed
@@ -309,6 +321,7 @@ local function on_update()
             for _, f in pairs(filters) do head_look_math.forget(f) end
         end
     end
+    shine(actor, actor, s.lamp and there, now)
     local second = measure(now)
     if s.show then head_look_display.show(reader and reader.name, rate, pose, center, out, w, why, seen, second, sights) end
     if s.head and s.on then show_head(head.yaw, head.pitch, head.roll, there, now, s) end
@@ -367,6 +380,7 @@ local function fail(err)
     pcall(head_look_camera.remove)                                      -- which may be what fails
     pcall(head_look_camera.give_back)
     pcall(head_look_lean.let_go, db.actor, true)
+    pcall(head_look_lamp.let_go, db.actor)
     pcall(head_look_head.hide)
 end
 
@@ -394,6 +408,7 @@ local function on_leave()
     next_search, seen_at, missing = 0, -1e9, 0
     for _, f in pairs(filters) do head_look_math.forget(f) end
     for who in pairs(holds) do holds[who] = nil end                     -- a scene that was cut off can't end its own
+    head_look_lamp.let_go()
     head_look_camera.forget()
     head_look_lean.forget()
 end
@@ -415,6 +430,6 @@ function on_game_start()
     RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
     RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
-    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))
+    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_lamp.let_go(db.actor) head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))
     RegisterScriptCallback("actor_on_net_destroy", guarded(on_leave))
 end

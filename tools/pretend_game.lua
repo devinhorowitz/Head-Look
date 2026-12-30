@@ -153,6 +153,7 @@ function W.frame()
     end
     if not W.dead then send("actor_on_update") end
     W.camera()
+    W.update_torch()
     if W.dead then return end
     local t = W.look()
     t.t, t.aimpos, t.aim_yaw, t.lean = W.now, W.aimpos, W.yaw, W.lean
@@ -253,12 +254,15 @@ function system_ini()
     return {
         line_exist = function(_, section, key) return W.ini[section .. "." .. key] ~= nil end,
         r_float = function(_, section, key) return assert(W.ini[section .. "." .. key], "FATAL: no line " .. key) end,
+        r_string = function(_, section, key) return tostring(assert(W.ini[section .. "." .. key], "FATAL: no line " .. key)) end,
+        r_bool = function(_, section, key) assert(W.ini[section .. "." .. key] ~= nil, "FATAL: no line " .. key) return W.ini[section .. "." .. key] end,
+        section_exist = function(_, section) for k in pairs(W.ini) do if k:sub(1, #section + 1) == section .. "." then return true end end return false end,
     }
 end
 function device()
     local v = W.view or base()
     local d, n = v.d, v.n
-    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov, width = W.width, height = W.height }
+    return { cam_pos = { x = 10, y = 2, z = -5 }, cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov, width = W.width, height = W.height }
 end
 axr_main = { weapon_is_zoomed = false }
 actor_menu = {
@@ -358,7 +362,55 @@ db = { actor = {
         cast_WeaponMagazinedWGrenade = function() return { GetGrenadeLauncherMode = function() return W.launcher == "up" end } end,
     } or nil end,
     active_detector = function() return nil end,
+    item_in_slot = function(_, slot) return slot == 10 and W.torch or nil end,
 } }
+
+-- The headlamp, by Torch.cpp. on: what the game goes by (torch_enabled); shines: whether its light is there (lightRenderState)
+W.shines, W.lit, W.anim, W.lights = false, false, { "empty", false, 0, 0 }, {}
+function W.make_torch(section)
+    W.torch = {
+        section = function() return section or "device_torch" end,
+        id = function() return W.torch_id or 77 end,
+        torch_enabled = function() return W.lit end,
+        enable_torch = function(_, yes) W.switched = (W.switched or 0) + 1 W.lit, W.shines = yes, yes end,      -- Switch
+        set_color_animator = function(_, name, flicker, chance, delay, fps)
+            assert(type(name) == "string" and type(flicker) == "boolean" and fps == 0, "this would change the animation for every lamp")
+            W.anim = { name, flicker, chance, delay }
+        end,
+        reset_color_animator = function() W.anim = { "empty", false, 0, 0 } end,
+        update_torch = function() W.update_torch() end,
+    }
+end
+function W.update_torch()                                   -- CTorch::Update, which also runs once a frame by itself
+    if W.lit and W.anim[2] and W.anim[4] <= 0 and W.anim[3] >= 100 then W.shines = not W.shines end
+end
+level_environment = { get_light_flicker = function() return W.flicker or false end }
+function vector() return { set = function(self, x, y, z) self.x, self.y, self.z = x, y, z assert(x == x and y == y and z == z) return self end } end
+function fcolor() return { set = function(self, r, g, b, a) self.r, self.g, self.b, self.a = r, g, b, a return self end } end
+-- script_light_script.cpp: only these can be set
+local LIGHT = { color = true, texture = true, enabled = true, type = true, range = true, shadow = true, lanim = true, lanim_brightness = true,
+    volumetric = true, volumetric_quality = true, volumetric_distance = true, volumetric_intensity = true, hud_mode = true, player_light = true }
+function script_light()
+    local set = { type = 1, shadow = false, range = 10, enabled = true, lanim_brightness = 1 }
+    local calls = {
+        set_position = function(_, p) set.position = { p.x, p.y, p.z } end,
+        set_direction = function(_, d, right) set.direction, set.right = { d.x, d.y, d.z }, { right.x, right.y, right.z } end,
+        set_cone = function(_, a) assert(a > 0 and a < 3.2, "radians") set.cone = a end,
+    }
+    W.lights[#W.lights + 1] = set
+    return setmetatable({}, { __index = function(_, k) return calls[k] or set[k] end,
+        __newindex = function(_, k, v) assert(LIGHT[k], "a light has no " .. tostring(k)) set[k] = v end })
+end
+function W.beam()                                           -- the headlamp's beams: the game's own, and this mod's; and where that points
+    local own, mine, yaw, pitch = W.lit and W.shines and 1 or 0, 0, nil, nil
+    for _, l in ipairs(W.lights) do
+        if l.enabled and l.type == 2 then
+            mine = mine + 1
+            yaw, pitch = deg(atan2(l.direction[1], l.direction[3])), deg(asin(math.max(-1, math.min(1, l.direction[2]))))
+        end
+    end
+    return { own = own, mine = mine, yaw = yaw, pitch = pitch }
+end
 
 -- The bodycam engines' tables (bodycam_script.cpp, first_person_transform.cpp)
 function W.make_bodycam(mode, camera)

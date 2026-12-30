@@ -6,7 +6,7 @@ In this order, and only once the list in [Testing](TESTING.md) is through.
 2. **Bodycam, joined up.** On the bodycam engine, one dead zone for the gun and the head, instead of two that add up.
    Its settings can be read with `bodycam.get_float`.
 3. **Leaning with the head:** done, `head_look_lean.script`. Left: play it, and set where it begins and ends by that.
-4. **The headlamp follows the head.** `Torch.cpp` takes the aim, so this needs a change to the engine.
+4. **The headlamp follows the head:** done, `head_look_lamp.script`, without a change to the engine. Left: try it in the game.
 5. **A version inside the engine**, if the scripts turn out not to be smooth or exact enough. It would read the pose right
    before a frame is drawn, draw the gun without the five turns, and shoot along the barrel without `g_aimpos`. Work
    from the `dev` branch of xray-monolith. **Ask Devin before opening a pull request there.**
