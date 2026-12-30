@@ -1,0 +1,243 @@
+"""Random play: hundreds of things happen in any order, and what must always hold is checked in every frame.
+
+    python tools/test_random.py             the games the build plays, always the same ones
+    python tools/test_random.py 500 7000    game 7000 and the 499 after it, to look for something new
+
+A problem names its game and the last things that happened, so it can be played again.
+"""
+import os
+import random
+import sys
+from concurrent.futures import ProcessPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pretend_game import CAMERA, CORE, LEAN, Failed, Game, run  # noqa: E402
+
+MUTANTS = {
+    "the lean isn't given back": (LEAN, "    if full then actor:set_actor_lookout_coef(full) end\n", ""),
+    "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
+    "the view is flung": (CORE, "local FASTEST = 600", "local FASTEST = 6000"),
+    "the gun leaves the aim": (CAMERA, "gun_ratio(device().fov, fov)", "gun_ratio(75, fov)"),
+}
+GAMES, STEPS = 80, 60
+CENTER, PAUSE = 60, 61
+ENGINES = (None, None, "W.make_bodycam(0, true)", "db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil")
+
+
+def wrapped(a):
+    return (a + 180) % 360 - 180
+
+
+class Player:
+    def __init__(self, seed):
+        self.r, self.seed, self.done = random.Random(seed), seed, []
+        self.on, self.own, self.zoomed, self.muzzle, self.fov = True, False, False, True, 75
+        engine = ENGINES[seed % len(ENGINES)]
+        self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
+        self.w = self.g.w
+        self.last = self.w.now
+        self.kept = None                                    # the view, less the aim, in the last frame
+
+    def fail(self, what, *seen):
+        raise Failed("game %d, %s (%s) after %s" % (self.seed, what, ", ".join("%.2f" % s if isinstance(s, float) else str(s) for s in seen), "; ".join(self.done[-8:])))
+
+    # ------------------------------------------------------------------ what can happen
+
+    def turn_head(self):
+        r = self.r
+        self.g.head(r.uniform(-60, 60), r.uniform(-40, 40), r.choice((0, r.uniform(-45, 45))))
+
+    def straight(self):
+        self.g.head()
+
+    def tracker(self):
+        self.g.stop() if self.g.sends else self.g.connect()
+
+    def sights(self):
+        w = self.w
+        w.zoom = not w.zoom
+        w.zoom_type = self.r.choice((0, 0, 0, 1, 2)) if w.zoom else 0
+        w.launcher = "up" if w.zoom_type == 2 else False
+        w.fov = self.r.choice((75, 55, 30, 10)) if w.zoom else self.fov
+
+    def gun(self):
+        self.w.item = self.r.choice(("wpn_ak74", "wpn_near", None))
+
+    def state(self):
+        """Something that has the view to itself for a while."""
+        name = self.r.choice(("menu", "talking", "vehicle"))
+        self.w[name] = True
+        self.done[-1] += " " + name
+        self.pass_time(self.r.choice((30, 200, 1500)))
+        self.w[name] = False
+
+    def camera(self):
+        self.w[self.r.choice(("cam", "freelook"))] = 1
+        self.pass_time(self.r.choice((30, 200, 1500)))
+        self.w.cam, self.w.freelook = 0, 0
+
+    def main_menu(self):
+        self.w.open_menu(True)
+        if self.w.aimpos != self.own or self.w.aimpos_zoom != self.muzzle:
+            self.fail("the menu would save a borrowed setting", self.w.aimpos, self.w.aimpos_zoom)
+        self.g.run(self.r.choice((100, 3000)))
+        if self.r.random() < 0.5:
+            self.setting()
+        self.w.open_menu(False)
+
+    def setting(self):
+        """The player, or another mod, sets g_aimpos."""
+        self.own = self.r.random() < 0.5
+        self.w.commands[len(self.w.commands) + 1] = "player"
+        self.w.aimpos = self.own
+        self.w.send("on_console_execute", "g_aimpos", "on" if self.own else "off")
+
+    def option(self):
+        r = self.r
+        name, value = r.choice((
+            ("on", r.random() < 0.85), ("feel", r.choice(("auto", "follow", "glance", "bodycam", "own"))), ("gaze", r.random() < 0.6),
+            ("tilted", r.random() < 0.6), ("lean", r.random() < 0.7), ("aim_strength", r.choice((0, 0, 50, 100))), ("shots", r.random() < 0.8),
+            ("yaw_most", r.choice((10, 75))), ("pitch_most", r.choice((5, 60))), ("roll_strength", r.choice((0, 100))), ("smooth", r.choice((0, 40, 100))),
+            ("start", r.choice((0, 30))), ("soft_center", r.choice((0, 20))), ("yaw_strength", r.choice((25, 600))), ("invert_yaw", r.random() < 0.5),
+            ("lean_start", r.choice((5, 30))), ("lean_full", r.choice((10, 45))), ("demo", r.random() < 0.3), ("show", r.random() < 0.5),
+            ("head", r.random() < 0.7), ("head_size", r.choice((50, 250)))))
+        self.done[-1] += " %s=%s" % (name, value)
+        self.g.option(**{name: value})
+        if name in ("gaze", "aim_strength"):
+            self.settle = 3                                 # another way to aim: it holds at once
+
+    def key(self):
+        dik = self.r.choice((CENTER, CENTER, 30, PAUSE))
+        self.paused = self.paused != (dik == PAUSE)
+        self.w.press(dik)
+
+    def finger(self):
+        dik = self.r.choice((16, 18))
+        self.w.finger(dik, not self.w.held[dik])
+
+    def wall(self):
+        self.w.wall = self.r.choice((90, 90, 10, 0))
+
+    def sprint(self):
+        self.w.moving = self.r.choice((0, 4096))
+
+    def level(self):
+        self.w.leave()
+        self.w.lean = 0
+        self.w.lean_coef = 1
+        self.kept = None
+
+    def slow(self):
+        self.w.dt = self.r.choice((4, 7, 16, 16, 33, 120, 400))
+
+    ACTIONS = [turn_head] * 6 + [straight] * 2 + [sights] * 4 + [option] * 4 + [finger] * 2 + [key] * 2 + [
+        tracker, gun, state, state, camera, main_menu, setting, wall, sprint, level, slow]
+
+    # ------------------------------------------------------------------ what must hold
+
+    def look(self, mouse_yaw, mouse_pitch, aim_before):
+        g, w, look = self.g, self.w, self.g.look
+        s = g.lua.eval("head_look.state()")
+        if "after an error" in g.log:
+            self.fail([line for line in w.log.values() if "after an error" in line][0])
+        if look.turns not in (0, 5):
+            self.fail("some turns are missing", look.turns)
+        if abs(s.yaw) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 60:
+            self.fail("too far", s.yaw, s.pitch, s.roll)
+        # the picture: the mouse moves it, and the head no faster than it may
+        self.times = self.times[-1:] + [(w.now - self.last) / 1000]
+        self.last = w.now
+        off = wrapped(look.view_yaw - aim_before[0] - mouse_yaw), look.view_pitch - aim_before[1] - mouse_pitch
+        self.settle = max(0, self.settle - 1)
+        if self.kept and not self.settle and w.dt < 200 and self.times[0] < 0.2 and abs(w.pitch) < 60 and abs(look.view_pitch) < 60:
+            # (not at three frames a second; there a frame can hold anything)
+            # two frames may count at once: the engine takes the turns up a frame after they are asked for
+            time = sum(min(0.1, t if t <= 0.25 else 0.02) for t in self.times)
+            most = 600 * time + 150 * time + 1.5
+            if abs(wrapped(off[0] - self.kept[0])) > most or abs(off[1] - self.kept[1]) > most:
+                self.fail("the picture jumps", off[0] - self.kept[0], off[1] - self.kept[1], most)
+        self.kept = wrapped(look.view_yaw - w.yaw), look.view_pitch - w.pitch
+        # the gun, and the shots with it
+        if look.turns and w.item and abs(w.pitch) < 75 and w.fov == self.was_fov:
+            across = abs(wrapped(look.gun_yaw - w.yaw))
+            if across > 0.6 or abs(look.gun_pitch - w.pitch) > 0.6:
+                self.fail("the gun left the aim", across, look.gun_pitch - w.pitch)
+        self.was_fov = w.fov
+        if not -0.001 <= w.lean_coef <= 1:
+            self.fail("the lean's number", w.lean_coef)
+
+    was_fov, paused, times, settle = None, False, [], 0
+
+    def pass_time(self, ms):
+        w, r = self.w, self.r
+        speed = r.choice((0, 0, r.uniform(-300, 300))), r.choice((0, 0, r.uniform(-90, 90)))
+        end = w.now + ms
+        while w.now < end:
+            dt = w.dt / 1000
+            aim = w.yaw, w.pitch
+            yaw, pitch = speed[0] * dt, max(-85, min(85, aim[1] + speed[1] * dt)) - aim[1]
+            w.yaw, w.pitch = aim[0] + yaw, aim[1] + pitch
+            w.frame()
+            self.look(yaw, pitch, aim)
+
+    def rest(self):
+        """Whatever has happened: with the head straight, all is as if the mod weren't there."""
+        self.done.append("rest")
+        w = self.w
+        w.dt = 16
+        self.g.head()
+        self.g.option(demo=False)
+        for dik in (16, 18):
+            if w.held[dik]:
+                w.finger(dik, False)
+        self.pass_time(500)
+        w.press(CENTER)
+        self.pass_time(4000)
+        look = self.g.look
+        if look.turns or abs(wrapped(look.view_yaw - w.yaw)) > 0.01 or abs(look.view_pitch - w.pitch) > 0.01:
+            self.fail("the view isn't given back", look.turns, look.view_yaw - w.yaw, look.view_pitch - w.pitch)
+        if w.aimpos != self.own or w.aimpos_zoom != self.muzzle:
+            self.fail("the setting isn't given back", w.aimpos, self.own, w.aimpos_zoom)
+        if w.lean_coef != 1:
+            self.fail("the lean isn't given back", w.lean_coef)
+        # and what comes next begins with the mod at work
+        if self.paused:
+            w.press(PAUSE)
+            self.paused = False
+        self.g.connect().option(on=True)
+
+    def play(self, steps):
+        self.w.ini["wpn_near.hud_fov"] = 0.7
+        for i in range(steps):
+            action = self.r.choice(self.ACTIONS)
+            self.done.append(action.__name__)
+            action(self)
+            self.pass_time(self.r.choice((0, 30, 200, 200, 800, 2500)))
+            if i % 20 == 19:
+                self.rest()
+
+
+def games(first, count):
+    def test_random_play():
+        for seed in range(first, first + count):
+            Player(seed).play(STEPS)
+    return test_random_play
+
+
+def problem(seed):
+    try:
+        Player(seed).play(STEPS)
+    except Exception as e:
+        return str(e)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1].isdigit():
+        count, first = int(sys.argv[1]), int(sys.argv[2])
+        with ProcessPoolExecutor(max(2, (os.cpu_count() or 4) // 2)) as pool:
+            problems = [p for p in pool.map(problem, range(first, first + count), chunksize=10) if p]
+        for p in problems[:20]:
+            print(p)
+        print("%d games, %d with a problem" % (count, len(problems)))
+        sys.exit(1 if problems else 0)
+    run([games(1, GAMES)], MUTANTS)

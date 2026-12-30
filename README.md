@@ -2,8 +2,11 @@
 
 Look around with your head and lean by tilting it, while the gun stays on your aim. For S.T.A.L.K.E.R. Anomaly and GAMMA.
 
-**Version 0.2.0.** Tried in GAMMA with a Tobii Eye Tracker 5 through OpenTrack. Other trackers haven't been tried yet, so
-please say how yours does.
+**This isn't VR.** There is no headset: you play on your normal screen, with your mouse and keyboard. A small tracker on
+your desk, or just a webcam, sees how you turn and tilt your head, and the game's view follows. It adds to how you already play.
+
+**Version 0.2.0.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
+tracker, please say how it does.
 
 [What it does](#what-it-does) · [See it](#see-it) · [Installing](#installing) · [Setting it up](#setting-it-up)
 
@@ -73,8 +76,9 @@ https://github.com/user-attachments/assets/09c3ff3e-feb5-41ce-b3eb-3f0643cf3943
 | Tracker | Tried in the game |
 |---|---|
 | Tobii Eye Tracker 5 | yes, version 0.2.0 |
+| Webcam: Eternico ET206, 60 pictures a second | yes, version 0.2.0, reported by a player |
 
-TrackIR, a phone or a webcam should do as well, as long as OpenTrack reads them. Please
+Other webcams, TrackIR or a phone should do as well, as long as OpenTrack reads them. Please
 [send a tracker report](https://github.com/devinhorowitz/Head-Look/issues/new?template=tracker.yml), whatever the result.
 
 ## Installing
@@ -99,6 +103,7 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 ## Good to know
 
 - **It is your head that turns the view, not your eyes**, with an eye tracker too.
+- **It doesn't work with VR headsets**, and nobody has tried it with the game's VR mods.
 - **Without a tracker** the game plays as before.
 - **If you turn far**, the gun leaves the screen, because it stays where you aim.
 - **What you pick up or talk to** is what you look at. The headlamp stays with your aim.

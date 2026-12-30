@@ -39,8 +39,11 @@ leaning work. The bodycam mods haven't been tried. Your job is to try the rest, 
 - [docs/BODYCAM.md](docs/BODYCAM.md): what the bodycam mods do, with sources.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what could come next.
 - `tools/pretend_game.lua` is the game as the tests see it, `tools/fake_tracker.py` a pretend OpenTrack.
-- `python tools/mutants.py` breaks the mod in some seventy ways and sees whether the tests notice. Run it after
+- `python tools/mutants.py` breaks the mod in over 130 ways and sees whether the tests notice. Run it after
   changing tests or the core.
+- `python tools/test_random.py 1000 5000` plays a thousand random games, from number 5000 on, and checks every frame. The
+  build plays the first eighty. A problem names its game, so it can be played again.
+- `.github/workflows/tests.yml` runs all of this on GitHub after every push, with random games that are new each time.
 - `tools/engine/numbers.json` comes from the engine's own code; `engine_check.cpp` and `make_numbers.py` beside it say how.
 - `gamedata/anims/head_look/*.anm` are written by `tools/make_turns.py`. Don't edit them by hand.
 

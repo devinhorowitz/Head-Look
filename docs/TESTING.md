@@ -64,6 +64,7 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
       Devin, 2026-12-29: it matches, and a recording shows no gaps. The frame rate wasn't compared.
 - [x] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
       Devin, 2026-12-29: in a recording, on both sides.
+- [ ] Turn your head while the main menu is open, then close it: the view turns there quickly, without a jump. (0.2.1)
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
@@ -116,6 +117,8 @@ because the mod has borrowed it.
 - [ ] `--move jitter`: the view is still.
 
 ## 7. The Eye Tracker 5
+
+A webcam works too: a player reported on 2026-12-30 that an Eternico ET206 at 60 pictures a second did "without a hitch".
 
 In OpenTrack: input Tobii, output **freetrack 2.0 Enhanced**, Start. Its filter low at first, because both smooth: with Devin's
 Eye Tracker 5, OpenTrack's usual 1.5 degrees of rotation smoothing added about 120 ms and 0.3 added about 20.

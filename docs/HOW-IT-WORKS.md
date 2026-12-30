@@ -49,8 +49,9 @@ the gun in the middle of the screen. One that turns both cameras moves the gun, 
 as much as puts the gun at the aim, and the other three move only the view, by the rest. The result: the view is
 where the head wants it, and the gun is drawn where the player aims.
 
-The aim itself isn't told to scripts, only the direction of the view. The script works it back from the
-last turn, exactly (`aim_from_view`). The bodycam engines tell it (`first_person.get_pose`).
+The Modded Exes tell where the player aims (`get_actor_direction`), and so do the bodycam engines
+(`first_person.get_pose`). In an engine that doesn't, the script takes its last turn back off the view a script can
+see (`aim_from_view`). That leaves the camera underneath, and with it the aim and the lean, exactly.
 
 ## The shots
 

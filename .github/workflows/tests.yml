@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install lupa==2.8
+      - name: Every test, and the ZIP
+        run: python tools/build.py --zip
+      - name: The tests notice a broken mod
+        run: python tools/mutants.py
+      - name: Random games nobody has played yet
+        run: python tools/test_random.py 1000 ${{ github.run_number }}000

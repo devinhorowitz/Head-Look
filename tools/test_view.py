@@ -3,9 +3,13 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, COMPAT, CORE, Game, check, near, run, turned  # noqa: E402
+from pretend_game import CAMERA, COMPAT, CORE, MATH, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "the engine's short top is taken as it is": (MATH, "sqrt(top.x * top.x + top.y * top.y + top.z * top.z)", "1"),
+    "an older engine's lean is ignored": (CAMERA, "lean = (leaning or math.abs(lean) >= 0.003) and max(-0.3, min(0.3, tilt)) or 0", "lean = 0"),
+    "a jump after the menu": (CORE, "gap > GAP_MS and AFTER_GAP or ", ""),
+    "held for good": (CORE, "    for who in pairs(holds) do holds[who] = nil end", ""),
     "the turns stay in the camera": (CAMERA, "if idle > 60 or not on then return remove() end", ""),
     "the shots follow the view": (CORE, "out.roll * w, s.shots)", "out.roll * w, false)"),
     "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
@@ -312,6 +316,42 @@ def levels():
     check("no error", "!" not in g.log, g.log)
 
 
+def older_engine():
+    """One that doesn't tell where the player aims: it is worked back from the view, leaning and zoomed in too."""
+    g = Game(setup="db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil").set(pitch=25).head(45, 20).run(1500)
+    view = g.look.view_yaw, g.look.view_pitch
+    g.w.finger(18, True)
+    g.run(1500)
+    for fov in (75, 30, 10):
+        at = len(g.w.trace)
+        for r in g.set(fov=fov).run(500).frames(at + 1):
+            near("no flicker to the side", r["view_yaw"], view[0])
+            near("nor up and down", r["view_pitch"], view[1])
+            near("the gun stays", abs(r["gun_yaw"]) + abs(r["gun_pitch"] - 25), 0)
+            near("the lean's own tilt and no more", r["tilt"], r["lean"] / 4)
+
+
+def after_a_gap():
+    """The head moves on behind the game's menu: the view follows quickly, but not in one frame."""
+    g = Game().run(500)
+    g.w.open_menu(True)
+    g.head(50).run(3000)
+    g.w.open_menu(False)
+    at = len(g.w.trace)
+    g.run(1000)
+    steps = [r["view_yaw"] for r in g.frames(at)]
+    check("no jump", max(abs(b - a) for a, b in zip([0] + steps, steps)) < 25, steps[:4])
+    near("it gets there", steps[-1], turned(50), 0.5)
+
+
+def cut_off_scene():
+    """A script holds the view for a scene, and a save is loaded in the middle of it."""
+    g = Game().do("head_look.suspend('a scene', true)").run(500)
+    g.w.leave()
+    g.head(20).run(1500)
+    near("the next game isn't held", g.look.view_yaw, turned(20))
+
+
 def errors():
     """Something is wrong: one line in the log, and the game's own view."""
     g = Game(files=False).head(20).run(1000)
@@ -338,4 +378,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, errors, demo], MUTANTS)
+run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)

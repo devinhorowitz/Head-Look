@@ -30,7 +30,7 @@ local SHOTS_FROM = 0.5          -- degrees: from here on, the shots have to be t
 local on = false                -- are the turns in the camera?
 local added = -10               -- the frame in which they were put there; the engine takes them up one later
 local frame, idle = 0, 0
-local last = { up = 0, right = 0, above = 0, top = 0 }  -- the aim's height in radians at the last turn, and where that took the view
+local last = { top = 0 }        -- the last turn: the tilt it should have, the aim then, and what aim_from_view() needs of it
 local lean = 0                  -- how far the camera under the turns is tilted, in radians
 
 ---------------------------------------------------------------- the shots
@@ -87,19 +87,25 @@ end
 ---------------------------------------------------------------- how far up the player aims
 
 -- A bodycam engine tells the aim itself, and the Modded Exes tell where the mouse has turned the camera. Else
--- it is worked back from the camera a script can see, which has the last turn on it.
+-- it is worked back from the camera a script can see, which has the last turn on it: read_lean() does that.
+local worked_back = 0
 local function aim_up(actor)
     local told = head_look_compat.aim_up()
     if not told and actor.get_actor_direction then return -deg(actor:get_actor_direction().y) end
-    return told or deg(head_look_math.aim_from_view(device().cam_dir.y, last.right, last.above, last.up))
+    return told or deg(worked_back)
 end
 
 -- While the player leans, the game tilts the camera around the aim, and does not say how far: a wall may be in
 -- the way. So it is read off the camera, but only then, or the bob of the steps would be taken for one.
 local LEANING = 8192            -- the first of the two bits that say so in level.actor_moving_state(); the other is twice that
 local function read_lean(actor)
-    if not actor.get_actor_direction then return end
     local leaning = math.floor(level.actor_moving_state() / LEANING) % 4 ~= 0
+    if not actor.get_actor_direction then
+        local view, tilt = device(), nil
+        worked_back, tilt = head_look_math.aim_from_view(view.cam_dir, view.cam_top, last.turned)
+        lean = (leaning or math.abs(lean) >= 0.003) and max(-0.3, min(0.3, tilt)) or 0
+        return
+    end
     if last.yaw and (leaning or lean ~= 0) then
         lean = max(-0.3, min(0.3, head_look_math.lean_from_view(device().cam_top, last.yaw, last.aim, last.top, lean)))
         if not leaning and math.abs(lean) < 0.003 then lean = 0 end
@@ -109,7 +115,7 @@ local function read_lean(actor)
     last.yaw, last.aim = at.x, -at.y
 end
 
-local function no_turn() last.right, last.above = 0, 0 end
+local function no_turn() last.turned = nil end
 
 ---------------------------------------------------------------- the turns
 
@@ -199,7 +205,7 @@ function turn(actor, yaw, pitch, roll, shots)
     local ratio = fov and head_look_math.gun_ratio(device().fov, fov) or 1
     local s = { head_look_math.strengths(rad(up), rad(yaw), rad(pitch), rad(roll), ratio, lean) }
     for i, t in ipairs(TURNS) do set(t, s[i]) end
-    last.up, last.right, last.above, last.top = rad(up), s[6], s[7], s[8]
+    last.top, last.turned = s[6], s[7]
     shots_follow_gun(shots and fov ~= nil and not head_look_compat.launcher_up(actor) and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM,
         axr_main.weapon_is_zoomed)
     seen.up, seen.ratio, seen.yaw, seen.pitch, seen.roll = up, ratio, yaw, pitch, roll
@@ -208,7 +214,7 @@ end
 
 -- Another level, another camera: the old one took the turns with it.
 function forget()
-    on, added, idle, last.up, lean, last.yaw = false, -10, 0, 0, 0, nil
+    on, added, idle, lean, last.yaw = false, -10, 0, 0, nil
     no_turn()
     frame, gun.section = 0, false
     give_back()

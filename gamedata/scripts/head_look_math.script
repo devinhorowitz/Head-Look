@@ -102,8 +102,8 @@ end
     gun alone. lean: how far the camera under it all is tilted already, as it is while the player leans; the
     view keeps that tilt.
 
-    Three more values come back: how far the view ends up to the right of the aim and above it, in the
-    aim's own directions, for aim_from_view(), and how far it is tilted around the aim, for lean_from_view().
+    Two more things come back: how far the view is tilted around the aim, for lean_from_view(), and where it
+    looks and where its top points as the camera under the turns has them, for aim_from_view().
 ]]
 function strengths(aim_up, yaw, pitch, roll, ratio, lean)
     -- the aim: ahead, up and to the right; and the last two as the leaning camera has them
@@ -142,8 +142,8 @@ function strengths(aim_up, yaw, pitch, roll, ratio, lean)
     n = plus(n, -rest_pitch, plus(d, -rest_pitch, n))
     local flat, right = plus(n, -dot(n, d) / dot(d, d), d), cross(n, d)
     local rest_roll = (dot(vj, right) / dot(right, right)) / (dot(vj, flat) / dot(flat, flat))
-    return gun_yaw, gun_pitch, rest_yaw, rest_pitch, rest_roll, dot(vk, right0) / dot(vk, k), dot(vk, up0) / dot(vk, k),
-        atan2(dot(vj, right0), dot(vj, up0))
+    return gun_yaw, gun_pitch, rest_yaw, rest_pitch, rest_roll, atan2(dot(vj, right0), dot(vj, up0)),
+        { dir = { dot(vk, i), dot(vk, j), dot(vk, k) }, top = { dot(vj, i), dot(vj, j), dot(vj, k) } }
 end
 
 -- How far the camera leans, in radians: how far around the aim (yaw and up, in radians) its top really is,
@@ -155,11 +155,13 @@ function lean_from_view(top, yaw, up, should, assumed)
     return assumed + atan2(sin(off), cos(off))
 end
 
--- The other way: how far up the aim points, from how high the view then looks (the y of its direction)
--- and the last two values strengths() gave. Two aims can end in one view; it is the one closer to "was".
-function aim_from_view(view_y, right, up, was)
-    local bend, asin = math.atan(up), math.asin
-    local y = max(-1, min(1, view_y * sqrt(1 + right * right + up * up) / sqrt(1 + up * up)))
-    local one, two = asin(y) - bend, math.pi - asin(y) - bend
-    return abs(one - was) <= abs(two - was) and one or two
+-- The other way: how far up the aim points and how far the camera leans, in radians, from the view that is there
+-- (its direction and its top) and the last thing strengths() gave; nil if nothing was turned. The turn taken back
+-- off the view leaves the camera under it, and that one's three heights say both.
+function aim_from_view(dir, top, turned)
+    local d, n = turned and turned.dir or { 0, 0, 1 }, turned and turned.top or { 0, 1, 0 }
+    local r, long = cross(n, d), sqrt(top.x * top.x + top.y * top.y + top.z * top.z)    -- the engine's gets shorter as the turn grows
+    local top_y, right_y = top.y / long, (top.z * dir.x - top.x * dir.z) / long
+    local function height(a) return dir.y * d[a] + top_y * n[a] + right_y * r[a] end
+    return math.asin(max(-1, min(1, height(3)))), atan2(-height(1), height(2))
 end

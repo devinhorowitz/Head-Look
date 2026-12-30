@@ -14,7 +14,7 @@
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 DEFAULTS = {                    -- the options page takes them from here
     on = true,
@@ -60,6 +60,7 @@ local SEARCH_MS = 50            -- no pose from any reader: ask them again after
 local EASE = 0.35               -- seconds for the view to come and go
 local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
 local FASTEST = 600             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
+local GAP_MS, AFTER_GAP = 250, 0.02     -- after a gap this long (the game's menu, a stutter) time goes on with a step of so many seconds
 local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
 local SWING, SWING_MORE = 0.15, 0.003   -- seconds for the gun to come to the gaze, and more for each degree it has to go
 local SPRINT = 4096             -- the bit of level.actor_moving_state() that says so
@@ -219,7 +220,9 @@ end
 
 local function on_update()
     local actor, now = db.actor, time_global()
-    local dt = max(0, min(0.1, (now - (last_time or now)) / 1000))
+    -- the head has moved on in a gap: the view goes there quickly, but not in a single frame
+    local gap = now - (last_time or now)
+    local dt = gap > GAP_MS and AFTER_GAP or max(0, min(0.1, gap / 1000))
     last_time = now
     local there = s.on and read(now)
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
@@ -337,6 +340,7 @@ local function on_leave()
     used.yaw, used.pitch, raised, shown = 0, 0, 0, 0
     next_search, seen_at = 0, -1e9
     for _, f in pairs(filters) do head_look_math.forget(f) end
+    for who in pairs(holds) do holds[who] = nil end                     -- a scene that was cut off can't end its own
     head_look_camera.forget()
     head_look_lean.forget()
 end
