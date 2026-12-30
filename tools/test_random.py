@@ -147,6 +147,8 @@ class Player:
             self.fail("some turns are missing", look.turns)
         if abs(s.yaw) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 2 * self.tilt + 0.01:     # straight may be a tilt to the other side
             self.fail("too far", s.yaw, s.pitch, s.roll)
+        if w.dt < 200 and self.times and max(self.times) < 0.2 and abs(look.tilt) > max(100, 2 * self.tilt + 30):
+            self.fail("upside down", look.tilt)
         # the picture: the mouse moves it, and the head no faster than it may
         self.times = self.times[-1:] + [(w.now - self.last) / 1000]
         self.last = w.now

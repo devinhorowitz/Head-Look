@@ -9,6 +9,7 @@ local cos, sin, tan, rad, atan2 = math.cos, math.sin, math.tan, math.rad, math.a
 ---------------------------------------------------------------- from the head to the view
 
 local CENTER = 0.45             -- the share of the strength that is there straight ahead
+local MOST_ROLL = rad(88)       -- the picture can be turned around its middle by so much and no more
 local SOFT = 0.7                -- from this share of the largest turn on, the view slows down toward it
 
 local function tanh(x)
@@ -141,7 +142,13 @@ function strengths(aim_up, yaw, pitch, roll, ratio, lean)
     d = plus(plus(d, rest_yaw, side), rest_pitch, n)
     n = plus(n, -rest_pitch, plus(d, -rest_pitch, n))
     local flat, right = plus(n, -dot(n, d) / dot(d, d), d), cross(n, d)
-    local rest_roll = (dot(vj, right) / dot(right, right)) / (dot(vj, flat) / dot(flat, flat))
+    -- The engine makes a slope of it, which can't reach 90 degrees: past that the picture would be upside down. It
+    -- takes a look nearly straight up or down, a far turn and a tilt. Then the picture is tilted less than wanted.
+    local flat_long, right_long = sqrt(dot(flat, flat)), sqrt(dot(right, right))
+    local angle = atan2(dot(vj, right) / right_long, dot(vj, flat) / flat_long)
+    angle = max(-MOST_ROLL, min(MOST_ROLL, angle))
+    vj = plus(plus({ 0, 0, 0 }, cos(angle) / flat_long, flat), sin(angle) / right_long, right)
+    local rest_roll = sin(angle) / cos(angle) * flat_long / right_long
     return gun_yaw, gun_pitch, rest_yaw, rest_pitch, rest_roll, atan2(dot(vj, right0), dot(vj, up0)),
         { dir = { dot(vk, i), dot(vk, j), dot(vk, k) }, top = { dot(vj, i), dot(vj, j), dot(vj, k) } }
 end

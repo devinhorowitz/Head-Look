@@ -17,6 +17,8 @@ Found outside the game, by thousands of games of random play and by the tests of
 - **No more flicker with older Modded Exes.** Where the game can't tell the mod how far up you aim, leaning with your head
   turned could throw the view from side to side in every frame. At a low frame rate it could also lose track of the aim.
 - **No snap when you raise and lower the sights quickly** while your head comes back: the view now eases to the aim.
+- **No picture upside down.** It could flip when you looked nearly straight up or down with your head turned far and
+  tilted, and **Strength, tilting** set high. With older Modded Exes, the view could keep shaking after that.
 - **The view no longer jumps after the game's menu or a stutter.** It used to be where your head had gone in a single frame.
   Now it turns there quickly.
 - **Loading a save in the middle of a scene** in which another mod holds the view no longer leaves it held.

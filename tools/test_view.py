@@ -6,6 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pretend_game import CAMERA, COMPAT, CORE, MATH, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "upside down": (MATH, "local MOST_ROLL = rad(88)", "local MOST_ROLL = rad(179)"),
+    "the aim is lost where the roll stops": (MATH, "vj = plus(plus({ 0, 0, 0 }, cos(angle) / flat_long, flat), sin(angle) / right_long, right)", ""),
     "a broken off swing snaps": (CORE, "abs(view[axis] - viewed[axis]) + LEFTOVER * dt", "1000"),
     "the engine's short top is taken as it is": (MATH, "sqrt(top.x * top.x + top.y * top.y + top.z * top.z)", "1"),
     "an older engine's lean is ignored": (CAMERA, "lean = (leaning or math.abs(lean) >= 0.003) and max(-0.3, min(0.3, tilt)) or 0", "lean = 0"),
@@ -329,6 +331,24 @@ def sights_up_and_down():
         near("all the way", steps[-1], 0, 0.1)
 
 
+def never_upside_down():
+    """Looking nearly straight down or up, turned far and tilted: more than the last turn can do. It stops short."""
+    own = dict(feel="own", yaw_strength=600, yaw_most=75, roll_strength=100, lean=False)
+    seen = {}
+    for old in (None, "db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil"):
+        for steep in (-85, 85):
+            for yaw, roll in ((45, 40), (45, -40), (-45, 40), (-45, -40)):
+                g = Game(options=own, setup=old).set(pitch=steep).head(yaw, 0, roll).run(2000)
+                worst = max(abs(r["tilt"]) for r in g.frames())
+                check("the horizon stays below", worst < 100, worst, steep, yaw, roll, old)
+                check("the gun is at the aim", abs(g.look.gun_pitch - steep) < 0.5, g.look.gun_pitch, steep, yaw, roll, old)
+                now = g.look.view_yaw, g.look.view_pitch, g.look.tilt
+                there = seen.setdefault((steep, yaw, roll), now)
+                check("an older engine shows the same", max(abs(x - y) for x, y in zip(now, there)) < 0.5, now, there)
+                g.set(pitch=20).run(500)
+                check("and the aim isn't lost by it", abs(g.look.gun_pitch - 20) < 0.2 and abs(g.look.tilt - roll) < 1, g.look.gun_pitch, g.look.tilt)
+
+
 def older_engine():
     """One that doesn't tell where the player aims: it is worked back from the view, leaning and zoomed in too."""
     g = Game(setup="db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil").set(pitch=25).head(45, 20).run(1500)
@@ -391,4 +411,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
+run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, never_upside_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
