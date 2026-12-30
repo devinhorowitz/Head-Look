@@ -26,15 +26,20 @@ def reads_what_is_sent():
         return False
 
     check("nothing yet; is OpenTrack running?", not poll(0.5, True))
+    check("nor for the options page", not reader.sends())
     sender = subprocess.Popen([sys.executable, "-I", "-B", os.path.join(HERE, "fake_tracker.py"), "--yaw", "20", "--pitch", "10", "--seconds", "5"],
                               stdout=subprocess.DEVNULL)
     try:
         check("poses arrive", poll(4, True))
         near("sideways", pose.yaw, 20, 0.01)
         near("up", pose.pitch, 10, 0.01)
+        check("the options page sees it", reader.sends())
+        reader.close()
+        check("also with no game loaded", reader.sends())
     finally:
         sender.wait()
     check("and stop", poll(2, False))
+    check("the page sees that too", not reader.sends())
     reader.close()
 
 

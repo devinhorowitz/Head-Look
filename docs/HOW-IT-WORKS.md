@@ -71,6 +71,9 @@ never touched.
   pitch, and OpenTrack's outputs for FlightGear and SimConnect show that up is positive before that.
 - The count goes up about 250 times a second even if the tracker sends nothing new. It shows only that
   OpenTrack runs, so the readout counts how often the pose itself changes.
+- So the warning about missing data means that no program fills the memory. A tracker that is unplugged or sees no face
+  while OpenTrack runs isn't noticed. The options page can't use the game's clock, which stands still behind it: it waits up
+  to a tenth of a second for the count to move (`reader.sends`).
 - A gap under 1.5 seconds holds the view; a longer one lets it go back.
 
 ## If something goes wrong

@@ -38,6 +38,8 @@ The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines
 
 - [ ] The game starts without a new error, and the `ready` line is in the log.
 - [ ] No tracker, everything at its defaults: walking, aiming, shooting and reloading are as before.
+- [ ] With OpenTrack closed: after 5 seconds a message says that no tracking data comes in, the head on screen is gray and
+  says so too, and the options page has a red line at the top. With OpenTrack started, the line is green and the rest is gone.
 - [ ] The options page is complete, nothing runs off the screen, in English and Russian.
 
 ## 2. The view turns (no tracker needed)

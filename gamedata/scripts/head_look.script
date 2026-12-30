@@ -11,6 +11,8 @@
         name            a few words for the log
         poll(pose, now) puts yaw, pitch and roll into pose, in degrees, with right, up and a tilt to the
                         right positive, and returns true; or returns false if no pose is coming in
+        sends()         may be left out: is a program sending right now? For the options page, while the game's
+                        clock stands still. Without it, poll is asked
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
@@ -56,6 +58,7 @@ FEELS = {
 }
 
 local HOLD_MS = 1500            -- a gap this long in the tracking holds the view; a longer one lets it go
+local WARN_AFTER = 5            -- seconds without a pose: the player is told
 local SEARCH_MS = 50            -- no pose from any reader: ask them again after this long
 local EASE = 0.35               -- seconds for the view to come and go
 local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
@@ -117,6 +120,27 @@ local function read(now)
     return reader ~= nil and now - seen_at <= HOLD_MS
 end
 
+-- the player's setting, or nil if the options page doesn't have it
+local function option(id)
+    local v
+    if ui_mcm and ui_mcm.get then v = ui_mcm.get("head_look/" .. id) end
+    if v == nil then v = DEFAULTS[id] end
+    return v
+end
+
+-- For the options page, which is there without a game too: does a program send the head's pose right now?
+-- nil if that doesn't matter, with Head Look off or the pretend head on.
+function receiving()
+    if not option("on") or option("demo") then return nil end
+    for _, r in ipairs(readers) do
+        if not r.demo and not r.broken then
+            local ok, there = pcall(r.sends or r.poll, {}, time_global())
+            if ok and there then return true end
+        end
+    end
+    return false
+end
+
 ---------------------------------------------------------------- when the view may turn
 
 -- other scripts can ask for the game's own view, for a scene or an animation of theirs
@@ -134,6 +158,10 @@ local function why_not(actor)
     if actor.get_attached_vehicle and actor:get_attached_vehicle() then return "vehicle" end
     if level.get_active_cam and level.get_active_cam() ~= 0 then return "third person" end
     if level.actor_freelook_state and level.actor_freelook_state() ~= 0 then return "free look" end
+end
+
+local function say(id, seconds)
+    actor_menu.set_msg(1, game.translate_string(id), seconds or 2)
 end
 
 ---------------------------------------------------------------- every frame
@@ -223,6 +251,17 @@ local function measure(now)
     end
 end
 
+-- No program sends a pose: say so, once each time. The head on screen keeps saying it.
+local missing = 0               -- for how many seconds
+local function warn(actor, there, dt)
+    if there or not s.on then missing = 0
+    elseif not s.show and not why_not(actor) then                       -- the readout says it already
+        local before = missing
+        missing = missing + dt
+        if before < WARN_AFTER and missing >= WARN_AFTER then say("st_head_look_no_tracking", 10) end
+    end
+end
+
 local function on_update()
     local actor, now = db.actor, time_global()
     -- the head has moved on in a gap: the view goes there quickly, but not in a single frame
@@ -231,6 +270,7 @@ local function on_update()
     last_time = now
     local there = s.on and read(now)
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
+    warn(actor, there, dt)
     if there and seen_at == now then shaped(dt) end
     if s.lean and not why and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
         head_look_lean.follow(actor, head.roll, s.lean_start, s.lean_full)
@@ -266,10 +306,6 @@ function recenter()
     center.yaw, center.pitch, center.roll = pose.yaw, pose.pitch, pose.roll
 end
 
-local function say(id)
-    actor_menu.set_msg(1, game.translate_string(id), 2)
-end
-
 local function on_press(dik)
     head_look_lean.pressed(db.actor, dik)
     if dik == s.center_key then
@@ -289,9 +325,7 @@ local PERCENT = { yaw_strength = true, pitch_strength = true, roll_strength = tr
 local function load_settings()
     local n = {}
     for id, default in pairs(DEFAULTS) do
-        local v
-        if ui_mcm and ui_mcm.get then v = ui_mcm.get("head_look/" .. id) end
-        if v == nil then v = default end
+        local v = option(id)
         if type(default) == "number" then v = tonumber(v) or default end
         n[id] = v
     end
@@ -343,7 +377,7 @@ end
 local function on_leave()
     s, reader, last_time, weight, aim, glancing = nil, nil, nil, 0, 1, false
     used.yaw, used.pitch, raised, shown = 0, 0, 0, 0
-    next_search, seen_at = 0, -1e9
+    next_search, seen_at, missing = 0, -1e9, 0
     for _, f in pairs(filters) do head_look_math.forget(f) end
     for who in pairs(holds) do holds[who] = nil end                     -- a scene that was cut off can't end its own
     head_look_camera.forget()

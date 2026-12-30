@@ -37,6 +37,7 @@ class Player:
         self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
         self.w = self.g.w
         self.last = self.w.now
+        self.tilt = 10                                      # the farthest so far; the pretend head's to begin with
         self.kept = None                                    # the view, less the aim, in the last frame
 
     def fail(self, what, *seen):
@@ -47,6 +48,7 @@ class Player:
     def turn_head(self):
         r = self.r
         self.g.head(r.uniform(-60, 60), r.uniform(-40, 40), r.choice((0, r.uniform(-45, 45))))
+        self.tilt = max(self.tilt, abs(self.g.pose["roll"]))
 
     def straight(self):
         self.g.head()
@@ -143,7 +145,7 @@ class Player:
             self.fail([line for line in w.log.values() if "after an error" in line][0])
         if look.turns not in (0, 5):
             self.fail("some turns are missing", look.turns)
-        if abs(s.yaw) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 60:
+        if abs(s.yaw) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 2 * self.tilt + 0.01:     # straight may be a tilt to the other side
             self.fail("too far", s.yaw, s.pitch, s.roll)
         # the picture: the mouse moves it, and the head no faster than it may
         self.times = self.times[-1:] + [(w.now - self.last) / 1000]

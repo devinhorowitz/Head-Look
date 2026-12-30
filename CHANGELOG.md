@@ -4,6 +4,8 @@
 
 Found outside the game, by thousands of games of random play and by the tests of Hall Effect Keys.
 
+- **It tells you when no tracking data comes in**, from OpenTrack or any other program that sends it the same way: with a
+  message in the game, on the gray head for as long as it lasts, and at the top of the options page, also in the main menu.
 - **A tilted head no longer stops a run.** The game never runs in a lean, so while you run, your head doesn't begin one. It
   does when you stop, walk, crouch or aim, and a lean that is there goes on as you walk off. Q and E lean as ever.
 - **A lean by the head ends gently.** At its end the body used to kick outward for a moment, by a few degrees.

@@ -104,7 +104,8 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 
 - **It is your head that turns the view, not your eyes**, with an eye tracker too.
 - **It doesn't work with VR headsets**, and nobody has tried it with the game's VR mods.
-- **Without a tracker** the game plays as before.
+- **Without a tracker** the game plays as before. From 0.2.1 on, it tells you when no tracking data comes in, in the game
+  and at the top of the options.
 - **If you turn far**, the gun leaves the screen, because it stays where you aim.
 - **While you run**, tilting your head doesn't lean you (from 0.2.1 on), because the game would slow you to a walk. Q and E still do.
 - **What you pick up or talk to** is what you look at. The headlamp stays with your aim.

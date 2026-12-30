@@ -33,6 +33,7 @@ do
             void* head_look_open(uint32_t access, int inherit, const char* name) __asm__("OpenFileMappingA");
             void* head_look_map(void* file, uint32_t access, uint32_t high, uint32_t low, size_t size) __asm__("MapViewOfFile");
             int head_look_unmap(const void* address) __asm__("UnmapViewOfFile");
+            void head_look_sleep(uint32_t ms) __asm__("Sleep");
             int head_look_close(void* handle) __asm__("CloseHandle");
         ]])
         local loaded, l = pcall(ffi.load, "kernel32")
@@ -98,6 +99,22 @@ function reader.poll(pose, now)
     -- Millimeters. Nothing uses them yet, and their directions haven't been checked: see docs/ROADMAP.md.
     pose.x, pose.y, pose.z = number(heap.x, 1e5) or 0, number(heap.y, 1e5) or 0, number(heap.z, 1e5) or 0
     return true
+end
+
+-- Is a program filling the memory right now? For the options page: the game stands still behind it, and its clock
+-- too, so this waits for the count itself, a tenth of a second at most.
+function reader.sends()
+    if not k32 then return false end
+    local had, moves = heap ~= nil, false
+    next_look = 0                                                       -- now
+    if not (had or open(0)) then return false end
+    local n = heap.count
+    for _ = 1, 10 do
+        k32.head_look_sleep(10)
+        if heap.count ~= n then moves = true break end
+    end
+    if not had then reader.close() end
+    return moves
 end
 
 function on_game_start()

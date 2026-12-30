@@ -388,6 +388,11 @@ ffi.load = function(name)
             assert(access == 4 and high == 0 and low == 0 and size == 108, "size " .. tostring(size))
             return ffi.cast("void*", ffi.cast("uintptr_t", W.memory))
         end,
+        head_look_sleep = function(ms)                      -- the tracker goes on meanwhile, the game's clock doesn't
+            assert(ms > 0 and ms <= 20)
+            W.slept = (W.slept or 0) + ms
+            if W.tracker then W.tracker(W.now) end
+        end,
         head_look_unmap = function() W.closed = W.closed + 1 return 1 end,
         head_look_close = function() return 1 end,
     }

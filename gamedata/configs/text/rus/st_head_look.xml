@@ -198,4 +198,16 @@
 	<string id="st_head_look_resumed">
 		<text>Head Look: снова работает</text>
 	</string>
+	<string id="ui_mcm_head_look_no_data">
+		<text>ƒанные о повороте головы не поступают, поэтому вид не следует за головой. «апустите OpenTrack, выберите вывод freetrack 2.0 Enhanced и нажмите Start, или запустите другую программу, котора€ так же передаЄт данные вашего трекера. «атем откройте эту страницу снова: когда данные пойдут, эта строка исчезнет.</text>
+	</string>
+	<string id="ui_mcm_head_look_data">
+		<text>ƒанные о повороте головы поступают.</text>
+	</string>
+	<string id="st_head_look_no_tracking">
+		<text>Head Look: нет данных о повороте головы. «апустите OpenTrack или другую программу вашего трекера.</text>
+	</string>
+	<string id="st_head_look_no_data">
+		<text>Ќет данных</text>
+	</string>
 </string_table>

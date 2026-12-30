@@ -16,8 +16,18 @@ function on_mcm_load()
     local function heading(id)
         return { id = id .. "_heading", type = "title", text = "ui_mcm_head_look_" .. id .. "_heading", align = "l", clr = { 255, 200, 175, 75 } }
     end
+    -- one of two lines, looked up each time the page opens. MCM asks for the rows from the top, so the first
+    -- one finds out for both.
+    local found
+    local function no_data()
+        found = head_look.receiving()
+        return found == false
+    end
+    local function data() return found == true end
     return { id = "head_look", sh = true, text = "ui_mcm_menu_head_look", gr = {
         { id = "title", type = "slide", link = "ui_options_slider_player", text = "ui_mcm_menu_head_look", size = { 512, 50 }, spacing = 20 },
+        { id = "no_data", type = "desc", text = "ui_mcm_head_look_no_data", clr = { 255, 235, 95, 75 }, precondition = { no_data } },
+        { id = "data", type = "desc", text = "ui_mcm_head_look_data", clr = { 255, 130, 200, 120 }, precondition = { data } },
         { id = "about", type = "desc", text = "ui_mcm_head_look_about" },
         check("on"),
         { id = "feel", type = "list", val = 0, def = D.feel, hint = "head_look_feel", content = {

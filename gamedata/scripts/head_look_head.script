@@ -92,6 +92,7 @@ end
 local panel                     -- nil while nothing is shown
 local width, height, across, unit, left, top
 local halves, behind, before, letters, used
+local label                     -- what it says while no program sends a pose; the first one is the shadow
 local shown, drawn_at, was
 local place                     -- one vector for all, or every frame would leave hundreds to clear away
 
@@ -158,6 +159,21 @@ local AXES = {                  -- where each arrow leaves the head and where it
     { { 0, -0.2, 0.97 }, { 0, -0.2, 1.9 }, "Y" }, { { 0, -0.2, -0.85 }, { 0, -0.2, -1.6 } },
 }
 
+local function shadowed(string)
+    local pair = {}
+    for j = 1, 2 do                                                     -- the first one is the shadow
+        local t = add(CUITextWnd())
+        t:SetFont(GetFontLetterica18Russian())
+        t:SetTextColor(j == 1 and GetARGB(200, 0, 0, 0) or GetARGB(255, 255, 255, 255))
+        t:SetTextComplexMode(false)
+        t:SetTextAlignment(2)
+        t:SetVTextAlignment(1)
+        t:SetText(string)
+        pair[j] = t
+    end
+    return pair
+end
+
 local function build(s)
     if not triangles then make() end
     local screen = device()
@@ -180,28 +196,17 @@ local function build(s)
     for i = 1, #triangles do halves[i] = { picture("left"), picture("right") } end
     arrows(before)
     for i = 1, #AXES do
-        if AXES[i][3] then
-            local pair = {}
-            for j = 1, 2 do                                             -- the first one is the shadow
-                local t = add(CUITextWnd())
-                t:SetFont(GetFontLetterica18Russian())
-                t:SetTextColor(j == 1 and GetARGB(200, 0, 0, 0) or GetARGB(255, 255, 255, 255))
-                t:SetTextComplexMode(false)
-                t:SetTextAlignment(2)
-                t:SetVTextAlignment(1)
-                t:SetText(AXES[i][3])
-                pair[j] = t
-            end
-            letters[i] = pair
-        end
+        if AXES[i][3] then letters[i] = shadowed(AXES[i][3]) end
     end
+    label = shadowed(game.translate_string("st_head_look_no_data"))
+    for j = 1, 2 do put(label[j], left - 100 + 2 - j, top + box / 2 - 30 + 2 - j, 200, 24) end
     get_hud():AddDialogToRender(panel)
 end
 
 function hide()
     if not panel then return end
     local old = panel
-    panel, halves, behind, before, letters = nil, nil, nil, nil, nil
+    panel, halves, behind, before, letters, label = nil, nil, nil, nil, nil, nil
     get_hud():RemoveDialogToRender(old)
 end
 
@@ -309,6 +314,7 @@ function draw(yaw, pitch, roll, there, now, s)
     was = was or {}
     was.yaw, was.pitch, was.roll, was.there, drawn_at = yaw, pitch, roll, there, now
     local turn = turner(yaw, pitch, roll)
+    for j = 1, 2 do label[j]:Show(not there) end
     draw_axes(turn, there)
     draw_head(turn, there and SKIN or LOST)
 end

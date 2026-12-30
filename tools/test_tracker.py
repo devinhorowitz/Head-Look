@@ -6,9 +6,22 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fake_tracker  # noqa: E402
-from pretend_game import CORE, READER, Game, check, near, run, turned  # noqa: E402
+from pretend_game import CORE, HEAD, READER, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "warns at once": (CORE, "local WARN_AFTER = 5", "local WARN_AFTER = 0.1"),
+    "warns all the time": (CORE, "local before = missing", "local before = 0"),
+    "warns only once a game": (CORE, "if there or not s.on then missing = 0", "if not s.on then missing = 0"),
+    "warns behind a menu": (CORE, "elseif not s.show and not why_not(actor) then", "elseif not s.show then"),
+    "warns over the readout": (CORE, "elseif not s.show and not why_not(actor) then", "elseif not why_not(actor) then"),
+    "the label never goes": (HEAD, "label[j]:Show(not there)", "label[j]:Show(true)"),
+    "no label": (HEAD, "label[j]:Show(not there)", "label[j]:Show(false)"),
+    "the page takes an old pose": (READER, "if heap.count ~= n then moves = true break end", "moves = true"),
+    "the page waits too long": (READER, "for _ = 1, 10 do", "for _ = 1, 100 do"),
+    "the page leaves the memory open": (READER, "if not had then reader.close() end", ""),
+    "the page looks too seldom": (READER, "    next_look = 0                                                       -- now", ""),
+    "the page warns with the mod off": (CORE, 'if not option("on") or option("demo") then return nil end', 'if option("demo") then return nil end'),
+    "the page warns with the pretend head": (CORE, 'if not option("on") or option("demo") then return nil end', 'if not option("on") then return nil end'),
     "left is right": (READER, "pose.yaw, pose.pitch, pose.roll = -math.deg(yaw)", "pose.yaw, pose.pitch, pose.roll = math.deg(yaw)"),
     "up is down": (READER, "-math.deg(yaw), -math.deg(pitch)", "-math.deg(yaw), math.deg(pitch)"),
     "reads the raw pose": (READER, "float yaw, pitch, roll, x, y, z;\n                float raw_yaw, raw_pitch, raw_roll, raw_x, raw_y, raw_z;",
@@ -104,4 +117,71 @@ def other_readers():
     check("the broken one is left out, and said so once", g.log.count("broken failed and is not used any more") == 1, g.log)
 
 
-run([layout, directions, comes_and_goes, an_old_pose, nonsense, other_readers], MUTANTS)
+SAYS = "Head Look: no head tracking data. Start OpenTrack, or the program that reads your tracker."
+
+
+def warned(g):
+    return list(g.w.says.values()).count(SAYS)
+
+
+def label(g):
+    return any(i["text"] == "No tracking data" for i in g.w.drawn().values())
+
+
+def warns_in_the_game():
+    g = Game(tracker=False).run(3000)
+    check("not at once: it may still start", warned(g) == 0 and label(g))
+    check("then once", warned(g.run(3000)) == 1 and warned(g.run(30000)) == 1, warned(g))
+    check("and it stays with the head", label(g))
+    g.connect().run(3000)
+    check("gone with the first pose", not label(g))
+    g.stop().run(1200)
+    check("a short gap is none", not label(g))
+    g.run(8000)
+    check("again when it stops", label(g) and warned(g) == 2, warned(g))
+    check("never while it runs", warned(Game().run(20000)) == 0)
+    for quiet in (dict(on=False), dict(demo=True), dict(show=True)):
+        check("nor with %s" % quiet, warned(Game(options=quiet, tracker=False).run(12000)) == 0)
+    g = Game(tracker=False).set(menu=True).run(12000)
+    check("not behind a menu", warned(g) == 0)
+    check("but after it", warned(g.set(menu=False).run(6000)) == 1)
+    g = Game(tracker=False, options={"pause_key": 50}).do("W.press(50)").run(12000)
+    check("not while the player has it paused", warned(g) == 0)
+    check("without the head it is still said", warned(Game(tracker=False, options={"head": False}).run(6000)) == 1)
+
+
+def page(g):
+    """The tracking lines on the options page, as MCM shows it: a row is there if its precondition says so."""
+    g.do("""shown = ""
+        for _, row in ipairs(head_look_mcm.on_mcm_load().gr) do
+            local p = row.precondition
+            if p and p[1](unpack(p, 2)) then shown = shown .. row.id .. " " end
+        end""")
+    return g.lua.globals().shown.strip()
+
+
+def warns_on_the_page():
+    g = Game(tracker=False)
+    check("nothing runs", page(g) == "no_data", page(g))
+    check("that takes no time", not g.w.slept, g.w.slept)
+    check("found as soon as it runs, though the game stands still", page(g.set(main_menu=True).connect()) == "data", page(g))
+    g = Game().run(1000).set(main_menu=True)
+    check("it runs", page(g) == "data", page(g))
+    g.w.slept = 0
+    check("it has stopped", page(g.stop()) == "no_data" and g.w.slept <= 100, page(g), g.w.slept)
+    near("the game goes on with it", g.connect().set(main_menu=False).head(20).run(2000).look.view_yaw, turned(20))
+    check("one memory at a time", g.w.opened - g.w.closed == 1, g.w.opened, g.w.closed)
+    g = Game()
+    g.w.leave()
+    check("in the main menu, with no game loaded", page(g) == "data" and g.w.opened == g.w.closed, page(g), g.w.opened, g.w.closed)
+    for quiet in (dict(on=False), dict(demo=True)):
+        check("nothing to say with %s" % quiet, page(Game(options=quiet, tracker=False)) == "")
+    g = Game(tracker=False, setup="W.no_kernel = true")
+    check("no Windows library", page(g) == "no_data" and "!" not in g.log, page(g), g.log)
+    g = Game(tracker=False).do('head_look.add_reader({ name = "mine", poll = function(p) p.yaw, p.pitch, p.roll = 0, 0, 0 return true end })')
+    check("any other source counts", page(g) == "data", page(g))
+    g = Game(tracker=False).do('head_look.add_reader({ name = "bad", poll = function() error("oh") end })')
+    check("a broken one doesn't", page(g) == "no_data", page(g))
+
+
+run([layout, directions, comes_and_goes, an_old_pose, nonsense, other_readers, warns_in_the_game, warns_on_the_page], MUTANTS)

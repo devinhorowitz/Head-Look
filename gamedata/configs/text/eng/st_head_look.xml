@@ -198,4 +198,16 @@
 	<string id="st_head_look_resumed">
 		<text>Head Look: on again</text>
 	</string>
+	<string id="ui_mcm_head_look_no_data">
+		<text>No head tracking data is coming in, so the view can't follow your head. Start OpenTrack with its output set to freetrack 2.0 Enhanced and press Start, or start whatever other program sends your tracker's data that way. Then open this page again: this line is gone once data comes in.</text>
+	</string>
+	<string id="ui_mcm_head_look_data">
+		<text>Head tracking data is coming in.</text>
+	</string>
+	<string id="st_head_look_no_tracking">
+		<text>Head Look: no head tracking data. Start OpenTrack, or the program that reads your tracker.</text>
+	</string>
+	<string id="st_head_look_no_data">
+		<text>No tracking data</text>
+	</string>
 </string_table>
