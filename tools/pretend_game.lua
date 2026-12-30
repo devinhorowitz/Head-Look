@@ -13,6 +13,7 @@ W = {
     sway = 0, wall = 90, lean = 0, lean_coef = 1, held = {}, moving = 0,   -- lean: the body's, degrees to the right; held: keys under a finger
     wish = {}, real = {}, toggle = false,                   -- to the left and to the right: mstate_wishful, mstate_real; g_lookout_toggle
     width = 2560, height = 1440, windows = {}, panels = {}, pictures = {},
+    behind = { yaw = 0, pitch = 0 }, queue = {},            -- the bodycam engine: how far the view trails the aim; turns asked for
     effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
 }
 
@@ -53,12 +54,16 @@ end
 local function base()                                       -- the first-person camera, where the mouse has it
     local y, p = rad(W.yaw), rad(W.pitch)
     local d, n = { sin(y) * cos(p), sin(p), cos(y) * cos(p) }, { -sin(y) * sin(p), cos(p), -cos(y) * sin(p) }
-    local roll = rad(W.lean / 4 + W.sway)                            -- CActor::cam_Update: a quarter of the body's lean, around the aim
+    local roll = rad(W.lean / 4 + (W.engine == "bodycam" and 0 or W.sway))                            -- CActor::cam_Update: a quarter of the body's lean, around the aim
     return { d = d, n = add({ n[1] * cos(roll), n[2] * cos(roll), n[3] * cos(roll) }, sin(roll), cross(n, d)) }
 end
 
 -- Runs the effectors; what a hud-affecting one adds goes to the gun's camera too (ProcessCameraEffector)
 function W.camera()
+    for _, q in ipairs(W.queue) do W.yaw, W.pitch = W.yaw + deg(q[1]), W.pitch - deg(q[2]) end
+    W.queue = {}
+    W.behind = { yaw = W.behind.yaw * 0.75, pitch = W.behind.pitch * 0.75 }
+    W.under = base()                                        -- what "camera_base" tells: no effectors, nothing on top
     local view, gun = base(), base()
     for _, e in ipairs(W.effectors) do
         local d, n = view.d, view.n
@@ -67,8 +72,10 @@ function W.camera()
     end
     normalize(view)
     normalize(gun)
-    if W.engine == "bodycam" and W.lag ~= 0 then            -- ComposeView in bodycam_camera_rig.cpp: its own turn, on top
-        process({ turn = turn_of and { 0, rad(W.lag), 0 }, power = 1 }, view)
+    if W.engine == "bodycam" and (W.lag ~= 0 or W.sway ~= 0 or W.behind.yaw ~= 0 or W.behind.pitch ~= 0) then   -- ComposeView in bodycam_camera_rig.cpp: its own turn, on top
+        process({ turn = { rad(W.behind.pitch), rad(W.lag - W.behind.yaw), 0 }, power = 1 }, view)
+        local r = cross(view.n, view.d)
+        view.n = add({ view.n[1] * cos(rad(W.sway)), view.n[2] * cos(rad(W.sway)), view.n[3] * cos(rad(W.sway)) }, sin(rad(W.sway)), r)
         normalize(view)
     end
     W.view, W.gun = view, gun
@@ -339,6 +346,8 @@ db = { actor = {
     get_actor_direction = function() return { x = rad(W.yaw), y = -rad(W.pitch), z = 0 } end,
     set_actor_direction = function(_, y, p, r)
         assert(y == y and p == p and r == 0 and math.abs(p) < 1.5, "a direction the mouse couldn't reach")
+        -- measured on the bodycam engine, 2026-12-30: the aim is there at once, the view 8 to 16 frames later
+        if W.engine == "bodycam" then W.behind = { yaw = W.behind.yaw + deg(y) - W.yaw, pitch = W.behind.pitch - deg(p) - W.pitch } end
         W.yaw, W.pitch = deg(y), -deg(p)
     end,
     active_item = function() return W.item and {
@@ -359,13 +368,25 @@ function W.make_bodycam(mode, camera)
         get_bool = function(name, fallback) if name == "camera_decoupling_enable" then return camera end return fallback end,
     }
     first_person = {
-        pose = function() return { forward = { x = 0, y = 0, z = 1 } } end,
+        pose = function() return { forward = { x = 0, y = 0, z = 1 }, up = { x = 0, y = 1, z = 0 } } end,
         get_pose = function(name, slot, bone, pose)
-            assert(name == "camera_aim" and slot == -1 and bone == "")
-            pose.forward.y = sin(rad(W.pitch))
+            assert((name == "camera_aim" or name == "camera_base") and slot == -1 and bone == "")
+            local c = W.under
+            if name == "camera_aim" then pose.forward.y = sin(rad(W.pitch)) return true end
+            if not c then return false end
+            pose.forward.x, pose.forward.y, pose.forward.z = c.d[1], c.d[2], c.d[3]
+            pose.up.x, pose.up.y, pose.up.z = c.n[1], c.n[2], c.n[3]
             return true
         end,
     }
+    -- in radians, right and down positive; how many wait, or 0 if it is refused. The camera takes them in this frame,
+    -- so the aim and the view move together
+    level.queue_actor_camera_delta = function(yaw, pitch)
+        assert(yaw == yaw and pitch == pitch)
+        if W.dead or W.vehicle or W.cam ~= 0 or W.freelook ~= 0 or W.full then return 0 end
+        W.queue[#W.queue + 1] = { yaw, pitch }
+        return #W.queue
+    end
 end
 
 ---------------------------------------------------------------- Windows: kernel32, with real memory behind it

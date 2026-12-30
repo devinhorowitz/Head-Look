@@ -2,7 +2,7 @@
 
 What the popular bodycam mods do with the camera and the gun, and what that means for Head Look. Read in
 December 2026. Numbers of downloads and votes are from the pages as search engines had them then, so they are
-older than they look. None of these mods was run beside Head Look yet.
+older than they look. Of these, only the bodycam engine was run with Head Look so far, by a test script on 2026-12-30.
 
 ## What it changed in Head Look
 
@@ -12,9 +12,10 @@ older than they look. None of these mods was run beside Head Look yet.
    less, more smoothly, and tilts a little. It is chosen by itself when their camera is on.
 3. **Their aim is used where they tell it.** With two things moving the view, working the aim back is no longer
    exact, but the engine has a call for it.
-4. **The gun must stay usable.** People like the look of bodycam and dislike not being able to aim. So shots follow
+4. **The gun comes to the gaze through their queue.** Set directly, the player's direction makes their view trail.
+5. **The gun must stay usable.** People like the look of bodycam and dislike not being able to aim. So shots follow
    the gun, the view returns to the sights, and the horizon stays level unless the player wants a tilt.
-5. **Gaps, pause and center.** The STALKER 2 mod with head tracking has all three, because its players needed them.
+6. **Gaps, pause and center.** The STALKER 2 mod with head tracking has all three, because its players needed them.
 
 ## For Anomaly
 
@@ -40,7 +41,15 @@ Nothing of theirs is in this repository. What is written here was read in their 
 - **In free look** `cam_BodycamVisualUpdate` stops early and resets the camera.
 - **For scripts:** a table `bodycam` (`get_active_motion_mode`, `get_bool`, `get_float`) and `first_person.get_pose`, both of
   which Head Look uses. `level.queue_actor_camera_delta` and `queue_actor_mouse_look` turn the player's aim, so they are no
-  use for looking.
+  use for looking. For bringing the gun to the gaze, the first one is just right.
+- **Measured in the game** (0.4.2 with Head Look 0.2.1, 2026-12-30, by a test script in the STALKER project):
+  - `set_actor_direction` turns the aim in the next frame, but the view only after 8 to 16 frames. So the picture swung by up
+    to 4.6 degrees while the sights went up with the head 12 degrees to the right, and by 8.3 with it 10 to the left and 6 up.
+  - Through `queue_actor_camera_delta`, aim and view are both there in the next frame, and the picture moved 0.8 at most.
+    It takes radians, right and down positive, and returns 0 if it refuses.
+  - On the Modded Exes, `set_actor_direction` turns both in the next frame, and the picture moved 0.4 at most.
+  - `camera_base` in `first_person.get_pose` has the engine's own lean and nothing else: 11.25 degrees while a lean key was
+    held, while the view, with the bodycam movements on it, showed 9.1 to 12.5.
 - *Bodycam like effect* has a script that is also called `bodycam`. Head Look tells the two apart by their functions.
 
 ### Zone Bodycam

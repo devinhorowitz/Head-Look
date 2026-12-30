@@ -9,6 +9,8 @@ Found outside the game, by thousands of games of random play and by the tests of
 - **You no longer see where your arms end.** With something in your hands, the view turns less far down and to the left,
   where the open end of a sleeve could show. It slows down gently, without a stop. It is on by default, and you can set
   both limits, or turn it off, under **Your arms** in the options.
+- **On the bodycam engine, the picture stands still while you raise the sights** and the gun comes to your gaze. It used to
+  swing by some degrees. There the mod also goes by the engine's own word for how far you lean.
 - **A tilted head no longer stops a run.** The game never runs in a lean, so while you run, your head doesn't begin one. It
   does when you stop, walk, crouch or aim, and a lean that is there goes on as you walk off. Q and E lean as ever.
 - **A lean by the head ends gently.** At its end the body used to kick outward for a moment, by a few degrees.

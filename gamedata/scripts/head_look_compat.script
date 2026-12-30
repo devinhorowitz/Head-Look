@@ -29,16 +29,41 @@ function bodycam_mode()
     return ok2 and camera and "classic" or nil
 end
 
--- how far up the player aims, from an engine that tells it (first_person, in the bodycam engines)
+-- what an engine tells of its cameras (first_person, in the bodycam engines), or nil
 local pose, broken
-function aim_up()
+local function told(camera, work)
     if broken or not (find("first_person", "pose") and find("first_person", "get_pose")) then return nil end
-    local ok, up = pcall(function()
+    local ok, v = pcall(function()
         pose = pose or first_person.pose()
-        return first_person.get_pose("camera_aim", -1, "", pose) and pose.forward.y or nil
+        return first_person.get_pose(camera, -1, "", pose) and work(pose) or nil
     end)
     broken = not ok
-    return ok and up and math.deg(math.asin(math.max(-1, math.min(1, up)))) or nil
+    return ok and v or nil
+end
+
+-- how far up the player aims, in degrees
+function aim_up()
+    return told("camera_aim", function(p) return math.deg(math.asin(math.max(-1, math.min(1, p.forward.y)))) end)
+end
+
+-- How far the camera leans to the right, in radians. "camera_base" has the engine's own lean and nothing else: not
+-- this mod's turns, and not the engine's bodycam movements (measured in the game, 2026-12-30).
+function lean()
+    return told("camera_base", function(p)
+        local f, u = p.forward, p.up
+        return math.atan2(u.x * f.z - u.z * f.x, u.y)
+    end)
+end
+
+-- Turns the player by so many degrees through the bodycam engine's queue. Its view trails for 8 to 16 frames when a
+-- script sets the player's direction, but not with this: the camera takes it in the same frame. Returns nil if
+-- there is no such queue, and false if the engine refuses.
+function queue_turn(yaw, pitch)
+    local queue = level.queue_actor_camera_delta
+    if not queue then return nil end
+    local ok, done = pcall(function() return queue(math.rad(yaw), -math.rad(pitch)) end)
+    if not ok then return nil end
+    return done ~= 0
 end
 
 -- Is a grenade launcher under the gun in use? It is aimed by the view, and 3DSS for GAMMA (ubgl_no_3db.script)

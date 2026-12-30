@@ -99,6 +99,11 @@ end
 -- the way. So it is read off the camera, but only then, or the bob of the steps would be taken for one.
 local LEANING = 8192            -- the first of the two bits that say so in level.actor_moving_state(); the other is twice that
 local function read_lean(actor)
+    local told = head_look_compat.lean()
+    if told then
+        lean, last.yaw = max(-0.3, min(0.3, told)), nil
+        return
+    end
     local leaning = math.floor(level.actor_moving_state() / LEANING) % 4 ~= 0
     if not actor.get_actor_direction then
         local view, tilt = device(), nil
@@ -169,12 +174,19 @@ function can_carry(actor)
     return actor.get_actor_direction ~= nil and actor.set_actor_direction ~= nil
 end
 
+local coming = 0                -- degrees up that wait in the engine's queue: the aim it tells doesn't have them yet
+
 -- Turns the player, as the mouse does: the aim and everything on it. Together with turn(), which then has
 -- to turn the view by that much less, the picture stands still while the gun comes along. To be called
 -- before turn(). Returns false while the turns aren't in the camera yet.
 function carry(actor, yaw, pitch)
     if not (on and present()) then return false end
     pitch = reachable(pitch, aim_up(actor))
+    local queued = head_look_compat.queue_turn(yaw, pitch)
+    if queued ~= nil then
+        coming = queued and pitch or 0
+        return queued
+    end
     local at = actor:get_actor_direction()                              -- in radians, right and down positive
     actor:set_actor_direction(at.x + rad(yaw), at.y - rad(pitch), at.z)
     return true
@@ -186,6 +198,8 @@ local seen = {}
 function turn(actor, yaw, pitch, roll, shots)
     frame = frame + 1
     read_lean(actor)
+    local up = aim_up(actor) + coming
+    coming = 0
     if yaw == 0 and pitch == 0 and roll == 0 then
         idle = idle + 1
         give_back()
@@ -198,7 +212,6 @@ function turn(actor, yaw, pitch, roll, shots)
         return add()                                                    -- the next frame has them
     end
 
-    local up = aim_up(actor)
     yaw = max(-WIDEST, min(WIDEST, yaw))
     pitch = reachable(pitch, up)
     local fov = gun_fov(actor)
