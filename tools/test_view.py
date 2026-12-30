@@ -29,7 +29,7 @@ MUTANTS = {
     "flung when the face is found again": (CORE, "local FASTEST = 600", "local FASTEST = 1e9"),
     "a glance ends where it began": (CORE, "local GLANCE_END = 0.6", "local GLANCE_END = 1"),
     "others can't stop it": (CORE, 'if next(holds) ~= nil then return "asked by " .. tostring(next(holds)) end', ""),
-    "stays on after death": (CORE, 'guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor) end))', "guarded(function() end))"),
+    "stays on after death": (CORE, 'guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))', "guarded(function() end))"),
     "a missing file ends the game": (CORE, "    if not ok then error(", "    if false then error("),
     "an error comes back every frame": (CORE, "local function fail(err)\n    off = true", "local function fail(err)"),
     "the last level's turns": (CORE, "    head_look_camera.forget()\n", ""),
