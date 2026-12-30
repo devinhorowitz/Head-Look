@@ -5,20 +5,7 @@ Look around with your head and lean by tilting it, while the gun stays on your a
 **Version 0.2.0.** Tried in GAMMA with a Tobii Eye Tracker 5 through OpenTrack. Other trackers haven't been tried yet, so
 please say how yours does.
 
-[![The demo video: leaning right around a post](docs/media/video.jpg)](https://github.com/devinhorowitz/Head-Look/releases/download/v0.2.0/head-look-0.2.0-demo.mp4)
-
-**[The demo video](https://github.com/devinhorowitz/Head-Look/releases/download/v0.2.0/head-look-0.2.0-demo.mp4)** is three minutes of play, uncut, with each feature named as it happens (193 MB).
-
-| Time | What you see |
-|---|---|
-| 0:05 | Lean left, then right, by tilting the head |
-| 0:58 | Look around while the gun keeps its aim |
-| 1:17 | Peek out of a doorway: a small tilt, then a bigger one |
-| 1:31 | Lean right while walking |
-| 1:49 | Lean left as far as the head tilts |
-| 2:22 | Aim where you look: the gun comes to the gaze |
-| 2:34 | Look left, right and up |
-| 2:57 | Look around with the gun tilted |
+[What it does](#what-it-does) · [See it](#see-it) · [Installing](#installing) · [Setting it up](#setting-it-up)
 
 ## What it does
 
@@ -36,6 +23,46 @@ what your tracker sees. One switch hides it.
 
 The keys in the video are another mod, [Hall Effect Keys](https://github.com/devinhorowitz/Hall-Effect-Keys). Head Look
 doesn't need it. With both, a lean by the head shows on Q and E.
+
+## See it
+
+Three minutes of play, uncut, in nine parts. Each feature is named as it happens. The whole video in one file, and sharper, is [here](https://github.com/devinhorowitz/Head-Look/releases/download/v0.2.0/head-look-0.2.0-demo.mp4) (193 MB).
+
+**1. Lean left, then right, by tilting your head**
+
+https://github.com/user-attachments/assets/4750a181-0b51-4769-ae73-10ebbf3df8b0
+
+**2. Lean right around a corner**
+
+https://github.com/user-attachments/assets/5a6ad735-dcbb-4be6-8df4-78ae104d752e
+
+**3. Look around while the gun keeps its aim**
+
+https://github.com/user-attachments/assets/37d289f8-b7ed-40f9-91eb-5b9687ddd6c4
+
+**4. Peek out of a doorway, then lean right while walking**
+
+https://github.com/user-attachments/assets/6371591a-52d6-4344-a6bb-9ebabd107c9f
+
+**5. Lean left, as far as you tilt**
+
+https://github.com/user-attachments/assets/5e3953b7-65a7-40a4-9730-b98481e6ad7c
+
+**6. Look around with a scoped rifle**
+
+https://github.com/user-attachments/assets/0e1a1ccf-be41-4770-937a-3304a01b3291
+
+**7. Aim where you look: the gun comes to your gaze**
+
+https://github.com/user-attachments/assets/93cfc45f-5a29-44a6-8b72-ca76abf25069
+
+**8. Look left, right and up, also while you handle the gun**
+
+https://github.com/user-attachments/assets/247d6791-9456-43d9-a5d8-aaf47e1c35f6
+
+**9. Look around with the gun tilted**
+
+https://github.com/user-attachments/assets/09c3ff3e-feb5-41ce-b3eb-3f0643cf3943
 
 ## What you need
 
