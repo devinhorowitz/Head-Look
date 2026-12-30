@@ -5,7 +5,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CORE, DISPLAY, OPTIONS, SCRIPTS, TEXTS, Game, check, near, run, source, strings  # noqa: E402
+from pretend_game import CORE, DISPLAY, OPTIONS, SCRIPTS, TEXTS, Game, check, near, run, source, strings, turned  # noqa: E402
 
 MUTANTS = {
     "a default outside its slider": (OPTIONS, 'slider("smooth", 0, 100)', 'slider("smooth", 50, 100)'),
@@ -77,16 +77,16 @@ def texts():
 
 def without_mcm():
     g = Game(setup="ui_mcm = nil").head(20).run(1500)
-    near("the script's own defaults", g.look.view_yaw, 32.818)
+    near("the script's own defaults", g.look.view_yaw, turned(20))
     check("no error", "!" not in g.log, g.log)
 
 
 def takes_them_at_once():
     g = Game().head(20).run(1500)
     g.option(feel="own", yaw_strength=100).run(1000)
-    near("the sliders", g.look.view_yaw, 16.409)
+    near("the sliders", g.look.view_yaw, turned(20, 0, 1))
     g.option(feel="follow").run(1000)
-    near("only with the own feel", g.look.view_yaw, 32.818)
+    near("only with the own feel", g.look.view_yaw, turned(20))
     g.option(on=False).run(2500)
     check("off", g.look.view_yaw == 0 and g.look.turns == 0, g.look.view_yaw)
 
@@ -95,7 +95,7 @@ def on_screen():
     g = Game().head(20).run(3000)
     check("nothing unless asked for", len(g.w.says) == 0 and "changes a second" not in g.log)
     g = Game(options={"show": True}).head(20, -10).run(3000)
-    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R34 D13 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
+    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R46 D14 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
     check("the values", re.fullmatch(want, g.w.says[len(g.w.says)]), g.w.says[len(g.w.says)])
     check("once a second in the log", 3 <= g.log.count("changes a second") <= 4, g.log.count("changes a second"))
     g = Game(options={"show": True}, tracker=False).run(1000)
@@ -121,8 +121,8 @@ def any_setting():
             g.set(pitch=random.uniform(-70, 70), zoom=random.random() < 0.3, menu=random.random() < 0.2).run(random.randint(16, 700))
         check("no error", "!" not in g.log, g.log, o)
         g.run(200)
-        aim = g.w.pitch
-        check("the gun is at the aim", abs(g.look.gun_yaw) < 0.2 and abs(g.look.gun_pitch - aim) < 0.2, g.look.gun_yaw, g.look.gun_pitch - aim, o)
+        side, up = (g.look.gun_yaw - g.w.yaw + 180) % 360 - 180, g.look.gun_pitch - g.w.pitch      # raised sights turn the player
+        check("the gun is at the aim", abs(side) < 0.2 and abs(up) < 0.2, side, up, o)
 
 
 run([rows_and_defaults, texts, without_mcm, takes_them_at_once, on_screen, any_setting], MUTANTS)

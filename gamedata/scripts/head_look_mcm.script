@@ -30,6 +30,8 @@ function on_mcm_load()
         check("demo"),
         heading("fight"),
         check("shots"),
+        check("gaze"),
+        check("tilted"),
         slider("aim_strength", 0, 100),
         heading("own"),
         slider("soft_center", 0, 20),

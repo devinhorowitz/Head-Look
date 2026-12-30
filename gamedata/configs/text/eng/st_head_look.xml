@@ -69,6 +69,18 @@
 	<string id="ui_mcm_head_look_shots_desc">
 		<text>While your head is turned, shots go where the gun points and the crosshair shows it. For that the mod turns on g_aimpos, one of the 3D Ballistics settings, and puts it back as soon as you look ahead. Off: shots go to the middle of the screen, where you look.</text>
 	</string>
+	<string id="ui_mcm_head_look_gaze">
+		<text>The gun comes to your gaze</text>
+	</string>
+	<string id="ui_mcm_head_look_gaze_desc">
+		<text>When you raise the sights while looking aside, the gun turns to what you look at and the view stays. Off: the view goes back to the gun.</text>
+	</string>
+	<string id="ui_mcm_head_look_tilted">
+		<text>Look around with the gun tilted</text>
+	</string>
+	<string id="ui_mcm_head_look_tilted_desc">
+		<text>The second way to aim, with the gun held at an angle or a laser, leaves your head free. The real sights don't.</text>
+	</string>
 	<string id="ui_mcm_head_look_aim_strength">
 		<text>Left while aiming (%)</text>
 	</string>

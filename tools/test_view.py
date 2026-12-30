@@ -3,25 +3,25 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, COMPAT, CORE, Game, check, near, run  # noqa: E402
+from pretend_game import CAMERA, COMPAT, CORE, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
     "the turns stay in the camera": (CAMERA, "if idle > 60 or not on then return remove() end", ""),
-    "the shots follow the view": (CORE, "view.roll * w, s.shots)", "view.roll * w, false)"),
-    "the setting isn't given back": (CAMERA, 'exec_console_cmd("g_aimpos " .. (yes and "on" or "off"))', 'if yes then exec_console_cmd("g_aimpos on") end'),
-    "takes the player's own setting away": (CAMERA, 'if yes and get_console_cmd(1, "g_aimpos") then return end', ""),
+    "the shots follow the view": (CORE, "out.roll * w, s.shots)", "out.roll * w, false)"),
+    "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
+    "takes the player's own setting away": (CAMERA, 'if yes and get_console_cmd(1, name) then return end', ""),
     "doesn't notice who else sets it": (CORE, 'RegisterScriptCallback("on_console_execute"', 'local _ = ("on_console_execute"'),
-    "its own command counts as another's": (CAMERA, 'if not ours and name == "g_aimpos"', 'if name == "g_aimpos"'),
+    "its own command counts as another's": (CAMERA, "if not ours then borrowed[name] = nil end", "borrowed[name] = nil"),
     "borrows under a grenade launcher": (COMPAT, "return known and up or false", "return false"),
     "the menu saves the borrowed setting": (CORE, 'guarded(function() head_look_camera.give_back() end))', "guarded(function() end))"),
-    "the view stays while aiming": (CORE, "axr_main.weapon_is_zoomed and s.aim_strength or 1", "1"),
+    "the view stays while aiming": (CORE, "aiming and s.aim_strength or 1", "1"),
     "a menu doesn't matter": (CORE, 'if not actor_menu.is_hud_free() then return "menu" end', ""),
     "free look doesn't matter": (CORE, 'level.actor_freelook_state() ~= 0 then return "free look" end', 'false then return "" end'),
     "third person doesn't matter": (CORE, 'level.get_active_cam() ~= 0 then return "third person" end', 'false then return "" end'),
     "in a vehicle too": (CORE, "actor:get_attached_vehicle() then", "false then"),
     "while talking too": (CORE, 'if actor:is_talking() then return "talking" end', ""),
     "the view jumps": (CORE, "local EASE = 0.35", "local EASE = 0.001"),
-    "over the top": (CAMERA, "pitch = max(min(-STEEPEST - up, 0), min(max(STEEPEST - up, 0), pitch))", ""),
+    "over the top": (CAMERA, "    pitch = reachable(pitch, up)\n", ""),
     "flung when the face is found again": (CORE, "local FASTEST = 600", "local FASTEST = 1e9"),
     "a glance ends where it began": (CORE, "local GLANCE_END = 0.6", "local GLANCE_END = 1"),
     "others can't stop it": (CORE, 'if next(holds) ~= nil then return "asked by " .. tostring(next(holds)) end', ""),
@@ -30,6 +30,20 @@ MUTANTS = {
     "an error comes back every frame": (CORE, "local function fail(err)\n    off = true", "local function fail(err)"),
     "the last level's turns": (CORE, "    head_look_camera.forget()\n", ""),
     "the gun's own field of view ignored": (CAMERA, "gun.own and gun.own ~= 0 and gun.own or get_console_cmd", "get_console_cmd"),
+    "the gun jumps to the gaze": (CORE, "min(1, dt / AIM_EASE / (1 - raised))", "1"),
+    "the gun comes the wrong way": (CAMERA, "at.x + rad(yaw)", "at.x - rad(yaw)"),
+    "up is down for the gun": (CAMERA, "at.y - rad(pitch)", "at.y + rad(pitch)"),
+    "a frame late with the aim's height": (CAMERA, "    carried = pitch\n", ""),
+    "the aim goes over the top": (CAMERA, "pitch = reachable(pitch, aim_up())", ""),
+    "the head steers the raised gun": (CORE, "raised = part == 1 and 1 or raised + dt / AIM_EASE", "raised = 0"),
+    "the view turns away when the sights go down": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = 0"),
+    "used up for good": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = v"),
+    "behind a menu too": (CORE, "carry(actor, yaw * w, pitch * w)", "carry(actor, yaw, pitch)"),
+    "tilted is like the sights": (CORE, "not (sights == 1 and s.tilted)", "true"),
+    "any second sights are tilted": (CORE, "sights == 1 and s.tilted", "sights ~= 0 and s.tilted"),
+    "the option for the tilted aim does nothing": (CORE, "sights == 1 and s.tilted", "sights == 1"),
+    "the raised gun's setting isn't borrowed": (CAMERA, 'borrow("g_aimpos_zoom", yes and zoomed or false)', ""),
+    "trusts that the player can be turned": (CORE, "n.gaze and head_look_camera.can_carry(db.actor)", "n.gaze"),
     "never lets go of the camera": (CORE, "local UNSEEN = 0.02", "local UNSEEN = 0"),
     "no center": (CORE, "center.yaw, center.pitch, center.roll = pose.yaw, pose.pitch, pose.roll", ""),
     "no pause": (CORE, "        paused = not paused\n", ""),
@@ -39,22 +53,22 @@ MUTANTS = {
 def follows():
     """The view follows the head, the gun and its shots stay, and the mouse keeps aiming."""
     g = Game().head(20, 10).run(1500)
-    near("twice the head's turn, less the soft center", g.look.view_yaw, 33.568)
-    near("up", g.look.view_pitch, 12.588)
+    near("twice the head's turn, less the soft center", g.look.view_yaw, turned(20, 10))
+    near("up", g.look.view_pitch, turned(20, 10, 1.65, 30, axis=1))
     for what in ("gun_yaw", "gun_pitch", "shot_yaw", "shot_pitch"):
         near(what, g.look[what], 0, 0.05)
     g.set(yaw=50, pitch=-30).run(200)
-    near("the mouse turns both: the view", g.look.view_yaw, 83.568)
+    near("the mouse turns both: the view", g.look.view_yaw, 50 + turned(20, 10))
     near("the shots", g.look.shot_yaw, 50, 0.05)
     near("and up and down", g.look.shot_pitch, -30, 0.05)
     g.head(-20).run(1500)
-    near("to the left", g.look.view_yaw, 50 - 32.818)
+    near("to the left", g.look.view_yaw, 50 - turned(20))
     near("the horizon stays level", g.look.tilt, 0, 0.05)
 
 
 def smooth():
     """No jump, whatever the head and the game do."""
-    g = Game().head(25, 10).run(700).set(zoom=True).run(200).set(zoom=False).run(300).set(menu=True).run(300).set(menu=False).run(400).head(-60).run(900)
+    g = Game(options={"gaze": False}).head(25, 10).run(700).set(zoom=True).run(200).set(zoom=False).run(300).set(menu=True).run(300).set(menu=False).run(400).head(-60).run(900)
     f = [r for r in g.frames() if r["view_yaw"] != 0]        # the turns come in one frame late
     step = max(abs(b["view_yaw"] - a["view_yaw"]) for a, b in zip(f, f[1:]))
     check("no faster than 600 degrees a second", step < 10.2, step)
@@ -141,26 +155,88 @@ def beside_the_scope_mod():
 
 def goes_back():
     """Aiming, menus, talks, vehicles, free look and the third person get the game's own view."""
-    g = Game().head(20).run(1000).set(zoom=True).run(170)
+    g = Game(options={"gaze": False}).head(20).run(1000).set(zoom=True).run(170)
     near("the sights are up: straight ahead", g.look.view_yaw, 0, 0.05)
     g.set(zoom=False).run(500)
-    near("and turned again", g.look.view_yaw, 32.818)
-    g = Game(options={"aim_strength": 25}).head(20).run(1000).set(zoom=True).run(300)
-    near("a quarter, if the player likes", g.look.view_yaw, 8.205)
+    near("and turned again", g.look.view_yaw, turned(20))
+    g = Game(options={"aim_strength": 25, "gaze": False}).head(20).run(1000).set(zoom=True).run(300)
+    near("a quarter, if the player likes", g.look.view_yaw, turned(20) / 4)
     for what, there, away in (("menu", True, False), ("talking", True, False), ("vehicle", True, False), ("cam", 2, 0), ("freelook", 2, 0)):
         g = Game().head(20).run(1000).set(**{what: there}).run(500)
         near(what, g.look.view_yaw, 0, 0.05)
         g.set(**{what: away}).run(600)
-        near(what + " is over", g.look.view_yaw, 32.818)
+        near(what + " is over", g.look.view_yaw, turned(20))
+
+
+def sights_go_to_the_gaze():
+    """Raising the sights brings the gun to what the player looks at; the view itself doesn't move."""
+    for head, aim in (((20, 0), 0), ((-15, 10), 0), ((12, -15), -20), ((5, 40), 70)):
+        g = Game().set(pitch=aim).head(*head).run(1500)
+        since, was = len(g.w.trace), dict(g.look.items())
+        g.set(zoom=True).run(400)
+        moved = max(max(abs(f["view_yaw"] - was["view_yaw"]), abs(f["view_pitch"] - was["view_pitch"])) for f in g.frames(since))
+        check("the view stands still", moved < 0.1, head, moved)
+        for what in ("gun_yaw", "shot_yaw"):
+            near("on the gaze: " + what, g.look[what], was["view_yaw"], 0.05)
+        near("and its height", g.look.gun_pitch, was["view_pitch"], 0.05)
+        f = g.frames(since - 1)
+        step = max(abs(b["gun_yaw"] - a["gun_yaw"]) for a, b in zip(f, f[1:]))
+        check("the gun swings there, it doesn't jump", step < 0.2 * abs(was["view_yaw"]) + 0.2, step)
+    # with the sights up the head no longer turns anything
+    g = Game().head(20).run(1500).set(zoom=True).run(400)
+    there = g.w.yaw
+    g.head(-10, 10).run(600)
+    near("the head doesn't steer the gun", g.w.yaw, there, 0)
+    near("nor the view", g.look.view_yaw, there, 0.05)
+    # down again: nothing moves by itself, and the head coming back doesn't turn the view away
+    g = Game().head(20).run(1500).set(zoom=True).run(400).set(zoom=False).run(800)
+    there = g.w.yaw
+    near("lowered: the view stays", g.look.view_yaw, there, 0.05)
+    g.head(10).run(800)
+    near("the head comes back: it still stays", g.look.view_yaw, there, 0.05)
+    g.head(0).run(1500)
+    near("straight ahead", g.look.view_yaw, there, 0.05)
+    g.head(20).run(1500)
+    near("and turns count from there", g.look.view_yaw, there + turned(20))
+    g = Game().head(20).run(1000).set(zoom=True).run(60).set(zoom=False).run(60).set(zoom=True).run(300)
+    near("a hurried hand", g.look.gun_yaw, turned(20), 0.5)
+    g = Game().run(500).set(zoom=True).run(300).head(20).run(800)
+    near("turned only with the sights up: nothing", abs(g.look.view_yaw) + abs(g.w.yaw), 0, 0)
+    g = Game().head(20).run(1000).set(menu=True).run(600).set(zoom=True).run(300)
+    near("not behind a menu", g.w.yaw, 0, 0)
+    g = Game().head(20).run(1000).set(menu=True).run(600).set(menu=False).run(80).set(zoom=True).run(400)
+    check("only as far as the view has come back from one", 2 < g.w.yaw < 0.8 * turned(20), g.w.yaw)
+    g = Game(setup="db.actor.set_actor_direction = nil").head(20).run(1000).set(zoom=True).run(300)
+    near("a game that can't turn the player: back to the sights", g.look.view_yaw, 0, 0.05)
+    check("no error", "!" not in g.log, g.log)
+
+
+def tilted_aim():
+    """The gun held at an angle is aimed over, not through: there the head may go on looking."""
+    for zoom_setting in ("true", "false"):
+        g = Game(setup="W.zoom_type = 1 W.aimpos_zoom = " + zoom_setting).head(20).run(1000).set(zoom=True).run(400)
+        near("still turned", g.look.view_yaw, turned(20))
+        near("the gun stays on the aim", g.look.gun_yaw, 0, 0.05)
+        near("and its shots", g.look.shot_yaw, 0, 0.05)
+        g.set(zoom=False).run(300).head(0).run(1500)
+        check("the settings are the player's again", not g.aimpos and str(g.w.aimpos_zoom).lower() == zoom_setting)
+    g = Game(setup="W.zoom_type = 1").head(20).run(1000).set(zoom=True).run(400).set(zoom_type=0).run(400)
+    near("to the real sights: the gun comes", g.look.gun_yaw, turned(20))
+    g.set(zoom_type=1).head(0).run(1000).head(20).run(1000)
+    near("and back: the head looks again", g.look.view_yaw, 2 * turned(20), 0.6)
+    g = Game(options={"tilted": False}, setup="W.zoom_type = 1").head(20).run(1000).set(zoom=True).run(400)
+    near("not if the player doesn't want it", g.look.view_yaw, g.w.yaw, 0.05)
+    g = Game(setup="W.zoom_type = 2").head(20).run(1000).set(zoom=True).run(400)
+    near("a grenade launcher is no tilted aim", g.look.view_yaw, g.w.yaw, 0.05)
 
 
 def for_others():
     g = Game().head(20).run(1000).do("head_look.suspend('a scene', true)").run(500)
     near("another script wants the game's view", g.look.view_yaw, 0, 0.05)
     g.do("head_look.suspend('a scene', false)").run(600)
-    near("and lets go", g.look.view_yaw, 32.818)
+    near("and lets go", g.look.view_yaw, turned(20))
     s = g.lua.globals().head_look.state()
-    check("they can ask", s.on and s.tracking and s.version and abs(s.yaw - 32.818) < 0.3 and s.weight == 1, dict(s.items()))
+    check("they can ask", s.on and s.tracking and s.version and abs(s.yaw - turned(20)) < 0.3 and s.weight == 1, dict(s.items()))
 
 
 def glances():
@@ -189,11 +265,11 @@ def any_gun():
         g = Game(setup=setup).head(20, 10).run(1500)
         near(setup, g.look.shot_yaw, 0, 0.05)
         near(setup, g.look.shot_pitch, 0, 0.05)
-        near(setup, g.look.view_yaw, 33.568)
+        near(setup, g.look.view_yaw, turned(20, 10))
     g = Game().head(20).run(1000).do("W.ini['wpn_pm.hud_fov'] = 0.7").set(item="wpn_pm").run(100)
     near("another gun in hand", g.look.shot_yaw, 0, 0.05)
     g = Game().set(item=None).head(20).run(1500)
-    near("no gun at all", g.look.view_yaw, 32.818)
+    near("no gun at all", g.look.view_yaw, turned(20))
     check("then the setting is left alone", not g.aimpos)
 
 
@@ -204,13 +280,13 @@ def keys():
     g.run(1000)
     near("this is ahead now", g.look.view_yaw, 0, 0.05)
     g.head(32).run(1000)
-    near("and turns count from there", g.look.view_yaw, 32.818)
+    near("and turns count from there", g.look.view_yaw, turned(20))
     g.w.press(66)
     g.run(600)
     near("paused", g.look.view_yaw, 0, 0.05)
     g.w.press(66)
     g.run(600)
-    near("on again", g.look.view_yaw, 32.818)
+    near("on again", g.look.view_yaw, turned(20))
     check("said so", len(g.w.says) == 3, list(g.w.says.values()))
     g.w.press(-1)
 
@@ -220,7 +296,7 @@ def levels():
     g = Game().head(20).run(1000)
     g.w.leave()
     g.run(1500)
-    near("turned again", g.look.view_yaw, 32.818)
+    near("turned again", g.look.view_yaw, turned(20))
     near("and aims", g.look.shot_yaw, 0, 0.05)
     check("no error", "!" not in g.log, g.log)
 
@@ -235,7 +311,7 @@ def errors():
     g = Game().head(20).run(1000)
     before = g.w.added
     g.do("level.remove_cam_effector(8462003)").run(300)
-    near("a turn that something else removed is put back", g.look.view_yaw, 32.818)
+    near("a turn that something else removed is put back", g.look.view_yaw, turned(20))
     check("once", g.w.added == before + 5, g.w.added)
 
 
@@ -251,4 +327,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, for_others, glances, limits, any_gun, keys, levels, errors, demo], MUTANTS)
+run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, errors, demo], MUTANTS)

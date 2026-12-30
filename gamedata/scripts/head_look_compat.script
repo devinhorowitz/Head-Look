@@ -51,6 +51,16 @@ function launcher_up(actor)
     return known and up or false
 end
 
+-- Which sights are up: 0 the real ones, 1 the second ones (the gun held at an angle, or a laser), 2 a grenade
+-- launcher's. Every key and every mod that changes them ends in this number (CWeapon::SetZoomType).
+function sights(actor)
+    local known, kind = pcall(function()
+        local item = actor:active_item()
+        return item and item:is_weapon() and item:cast_Weapon():GetZoomType() or 0
+    end)
+    return known and kind or 0
+end
+
 -- Which add-ons with a bodycam look are there. Head Look needs nothing from them: it is for the log.
 function addons()
     local found = {}

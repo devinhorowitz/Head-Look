@@ -8,7 +8,7 @@ local cos, sin, tan, rad = math.cos, math.sin, math.tan, math.rad
 
 ---------------------------------------------------------------- from the head to the view
 
-local CENTER = 0.4              -- the share of the strength that is there straight ahead
+local CENTER = 0.45             -- the share of the strength that is there straight ahead
 local SOFT = 0.7                -- from this share of the largest turn on, the view slows down toward it
 
 local function tanh(x)

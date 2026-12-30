@@ -50,6 +50,10 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
       Devin, 2026-12-29: the view turns and the gun stays. In the log over 67 seconds, `view` reached R38 and L38 as
       worked out beforehand, `aim` held at U3 to U4 through several rounds, `gun x1.65`, no errors.
 - [ ] The mouse still turns you as always, and W walks where the gun points.
+- [ ] Look aside and raise the sights: the view stands still and the gun comes to it. Lower them and turn your head back:
+      the view stays on the target.
+- [ ] The same with the second sights (`aiming with the gun tilted` in the readout): the view goes on following the head,
+      and shots land where the gun points.
 - [ ] Hold Q, then E, while the head is turned: the gun stays on the aim. (docs/ROADMAP.md, 3, says why it may not.)
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.

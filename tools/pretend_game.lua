@@ -7,9 +7,9 @@ local sin, cos, tan, sqrt, asin, atan2, rad, deg = math.sin, math.cos, math.tan,
 W = {
     now = 5000, dt = 16, started = false, dead = false,
     yaw = 0, pitch = 0,                                     -- where the mouse has the player aim, in degrees
-    fov = 75, hud_fov = 0.45, zoom = false, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
+    fov = 75, hud_fov = 0.45, zoom = false, zoom_type = 0, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
-    aimpos = false, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
+    aimpos = false, aimpos_zoom = true, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
     effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
 }
 
@@ -98,8 +98,11 @@ function W.look()
     local v, r = W.view, {}
     r.view_yaw, r.view_pitch = yaw_pitch(v.d)
     r.gun_yaw, r.gun_pitch = yaw_pitch(drawn(W.gun.d))      -- where the gun seems to point, on the screen
-    -- where a shot goes: along the gun with g_aimpos, else at the middle of the screen (CHudItem::Ray)
-    if W.aimpos then r.shot_yaw, r.shot_pitch = r.gun_yaw, r.gun_pitch else r.shot_yaw, r.shot_pitch = r.view_yaw, r.view_pitch end
+    -- where a shot goes: along the gun with g_aimpos, else at the middle of the screen (CHudItem::Ray). With the
+    -- sights up g_aimpos_zoom says so instead (CHUDManager::AimposActive)
+    local along = W.aimpos
+    if W.zoom then along = W.aimpos_zoom end
+    if along then r.shot_yaw, r.shot_pitch = r.gun_yaw, r.gun_pitch else r.shot_yaw, r.shot_pitch = r.view_yaw, r.view_pitch end
     local level = unit(cross({ 0, 1, 0 }, v.d))             -- how far the horizon is off level
     r.tilt = deg(math.atan2(-dot(v.n, level), dot(v.n, cross(v.d, level)))) * -1
     r.turns = #W.effectors
@@ -127,7 +130,7 @@ function W.frame()
     W.camera()
     if W.dead then return end
     local t = W.look()
-    t.t, t.aimpos = W.now, W.aimpos
+    t.t, t.aimpos, t.aim_yaw = W.now, W.aimpos, W.yaw
     W.trace[#W.trace + 1] = t
 end
 
@@ -159,15 +162,17 @@ function RegisterScriptCallback(name, f)
 end
 function get_console_cmd(kind, name)
     if kind == 1 and name == "g_aimpos" then return W.aimpos end
+    if kind == 1 and name == "g_aimpos_zoom" then return W.aimpos_zoom end
     if kind == 2 and name == "hud_fov" then return W.hud_fov end
     error("unknown console variable " .. tostring(name))
 end
 function exec_console_cmd(cmd)
-    local to = assert(cmd:match("^g_aimpos (o%a+)$"), "unknown command " .. cmd)
+    local name, to = cmd:match("^(g_aimpos%a*_?z?o?o?m?) (o%a+)$")
+    assert(name == "g_aimpos" or name == "g_aimpos_zoom", "unknown command " .. cmd)
     assert(to == "on" or to == "off", cmd)
-    W.aimpos = to == "on"
+    W[name == "g_aimpos" and "aimpos" or "aimpos_zoom"] = to == "on"
     W.commands[#W.commands + 1] = cmd
-    W.send("on_console_execute", "g_aimpos", to)            -- _g.script tells every script, the one that asked too
+    W.send("on_console_execute", name, to)            -- _g.script tells every script, the one that asked too
 end
 local function find(id)
     for _, e in ipairs(W.effectors) do if e.id == id then return e end end
@@ -222,7 +227,15 @@ db = { actor = {
     alive = function() return not W.dead end,
     is_talking = function() return W.talking end,
     get_attached_vehicle = function() return W.vehicle and {} or nil end,
+    -- script_game_object2.cpp: the first-person camera's own angles in radians, right and down positive
+    -- (CCameraFirstEye::Update). It takes them as they are; only the mouse is held to the limits.
+    get_actor_direction = function() return { x = rad(W.yaw), y = -rad(W.pitch), z = 0 } end,
+    set_actor_direction = function(_, y, p, r)
+        assert(y == y and p == p and r == 0 and math.abs(p) < 1.5, "a direction the mouse couldn't reach")
+        W.yaw, W.pitch = deg(y), -deg(p)
+    end,
     active_item = function() return W.item and {
+        cast_Weapon = function() return { GetZoomType = function() return W.zoom_type end } end,
         section = function() return W.item end,
         is_weapon = function() return true end,
         weapon_is_grenadelauncher = function() return W.launcher ~= false end,          -- one is attached

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The gun comes to your gaze.** Raise the sights while looking aside, and the gun turns to what you look at while the
+  view stays where it is. It used to be the other way around: the view was pulled back to the gun. An option.
+- **Look around with the gun tilted.** With the second sights up, the gun held at an angle or a laser, the view goes on
+  following the head, and the shots the gun. With the real sights it doesn't. An option.
+- **A little stronger:** Follow turns the view 2.7 times as far as the head, up and down 1.65 times, and somewhat more
+  around straight ahead.
 - **A soft center instead of the dead zone.** Around straight ahead the view used to stand still, then come loose and be
   pulled in. Now it moves with every movement of the head, a little less near the middle, and by the same curve sideways,
   up and slanted. The slider is new and starts at its default of 6 degrees.

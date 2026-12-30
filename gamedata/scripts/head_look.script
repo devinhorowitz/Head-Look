@@ -21,12 +21,14 @@ DEFAULTS = {                    -- the options page takes them from here
     feel = "auto",              -- one of FEELS, "auto", or "own" for the sliders below
     soft_center = 6,            -- about how many degrees around straight ahead turn the view less
     start = 0,                  -- degrees at which a glance begins; 0: the view follows all the time
-    yaw_strength = 200,         -- % of the head's turn, sideways
-    pitch_strength = 150,       -- ... up and down
+    yaw_strength = 270,         -- % of the head's turn, sideways
+    pitch_strength = 165,       -- ... up and down
     roll_strength = 0,          -- ... tilting
     yaw_most = 60,              -- the view turns this far at most, in degrees
     pitch_most = 30,
     smooth = 40,                -- %
+    gaze = true,                -- raising the sights brings the gun to where the player looks
+    tilted = true,              -- the head looks on while the gun is held at an angle
     aim_strength = 0,           -- % that is left while aiming down the sights
     shots = true,               -- shots follow the gun, not the view
     invert_yaw = false,
@@ -41,7 +43,7 @@ DEFAULTS = {                    -- the options page takes them from here
 -- Ready-made sets of the sliders. The bodycam one is calmer, because the bodycam engines move the view
 -- against the gun by themselves (up to 9 degrees with their usual settings), and both add up.
 FEELS = {
-    follow = { soft_center = 6, start = 0, yaw_strength = 200, pitch_strength = 150, roll_strength = 0, yaw_most = 60, pitch_most = 30, smooth = 40 },
+    follow = { soft_center = 6, start = 0, yaw_strength = 270, pitch_strength = 165, roll_strength = 0, yaw_most = 60, pitch_most = 30, smooth = 40 },
     glance = { soft_center = 0, start = 10, yaw_strength = 300, pitch_strength = 150, roll_strength = 0, yaw_most = 75, pitch_most = 30, smooth = 40 },
     bodycam = { soft_center = 8, start = 0, yaw_strength = 150, pitch_strength = 100, roll_strength = 25, yaw_most = 40, pitch_most = 20, smooth = 65 },
 }
@@ -151,6 +153,34 @@ local function shaped(dt)
     end
 end
 
+-- Raising the sights brings the gun to the gaze: the player is turned to where the view is, and the view by
+-- as much less, so the picture stands still and the gun comes into it. From then on that much of the head's
+-- turn is used up. It stays so when the sights go down, until the head comes back, or the view would turn
+-- away from the target by itself.
+local used = { yaw = 0, pitch = 0 }
+local raised = 0                -- from 0 to 1: how far the gun has come
+local shown = 0                 -- and how much of that there is
+local out = { yaw = 0, pitch = 0, roll = 0 }    -- the turn that is left for the view
+
+local function bring_gun(actor, aiming, dt, w)
+    local share = 1 - s.aim_strength
+    if aiming and raised < 1 then
+        local part = min(1, dt / AIM_EASE / (1 - raised))
+        local yaw, pitch = (view.yaw * share - used.yaw) * part, (view.pitch * share - used.pitch) * part
+        if w == 0 or abs(yaw) + abs(pitch) < UNSEEN * part or head_look_camera.carry(actor, yaw * w, pitch * w) then
+            used.yaw, used.pitch = used.yaw + yaw, used.pitch + pitch
+            raised = part == 1 and 1 or raised + dt / AIM_EASE
+        end
+    elseif aiming then
+        used.yaw, used.pitch = view.yaw * share, view.pitch * share     -- the head turns nothing now
+    else
+        raised = 0
+        for axis, v in pairs(used) do
+            used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))
+        end
+    end
+end
+
 local function measure(now)
     if pose.yaw ~= last_yaw then changes, last_yaw = changes + 1, pose.yaw end
     if now - rate_at >= 1000 then
@@ -167,12 +197,17 @@ local function on_update()
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
     if there and seen_at == now then shaped(dt) end
     weight = head_look_math.toward(weight, not why and glancing and 1 or 0, dt / EASE)
-    aim = head_look_math.toward(aim, axr_main.weapon_is_zoomed and s.aim_strength or 1, dt / AIM_EASE)
-    local w = head_look_math.smoothstep(weight) * aim
-    if abs(view.yaw) + abs(view.pitch) + abs(view.roll) < UNSEEN then w = 0 end
+    local sights = axr_main.weapon_is_zoomed and head_look_compat.sights(actor)
+    local aiming = sights and not (sights == 1 and s.tilted)
+    aim = head_look_math.toward(aim, aiming and s.aim_strength or 1, dt / AIM_EASE)
+    local w = head_look_math.smoothstep(weight)
+    if s.gaze then bring_gun(actor, aiming, dt, w) else w = w * aim end
+    out.yaw, out.pitch, out.roll = view.yaw - used.yaw, view.pitch - used.pitch, s.gaze and view.roll * aim or view.roll
+    if abs(out.yaw) + abs(out.pitch) + abs(out.roll) < UNSEEN then w = 0 end
+    shown = w
     local seen
     if w > 0 then
-        seen = head_look_camera.turn(actor, view.yaw * w, view.pitch * w, view.roll * w, s.shots)
+        seen = head_look_camera.turn(actor, out.yaw * w, out.pitch * w, out.roll * w, s.shots)
     else
         head_look_camera.turn(actor, 0, 0, 0, false)
         if weight == 0 and not there then
@@ -180,7 +215,7 @@ local function on_update()
         end
     end
     local second = measure(now)
-    if s.show then head_look_display.show(reader and reader.name, rate, pose, center, view, w, why, seen, second) end
+    if s.show then head_look_display.show(reader and reader.name, rate, pose, center, out, w, why, seen, second, sights) end
 end
 
 ---------------------------------------------------------------- the player's keys
@@ -220,6 +255,8 @@ local function load_settings()
     if n.feel == "auto" then n.feels = head_look_compat.bodycam_mode() and "bodycam" or "follow" end
     for id, v in pairs(FEELS[n.feels] or {}) do n[id] = v end
     for id in pairs(PERCENT) do n[id] = n[id] / 100 end
+    n.gaze = n.gaze and head_look_camera.can_carry(db.actor)
+    if not n.gaze then used.yaw, used.pitch, raised = 0, 0, 0 end
     if n.center_key == -1 then n.center_key = nil end
     if n.pause_key == -1 then n.pause_key = nil end
     s = n
@@ -227,8 +264,8 @@ end
 
 -- for other scripts: what Head Look does right now. Not the pose itself, only what became of it.
 function state()
-    return { version = VERSION, on = s ~= nil and s.on and not off, tracking = reader ~= nil, weight = weight * aim,
-        yaw = view.yaw * weight * aim, pitch = view.pitch * weight * aim, roll = view.roll * weight * aim }
+    return { version = VERSION, on = s ~= nil and s.on and not off, tracking = reader ~= nil, weight = shown,
+        yaw = out.yaw * shown, pitch = out.pitch * shown, roll = out.roll * shown }
 end
 
 local function fail(err)
@@ -256,6 +293,7 @@ end
 
 local function on_leave()
     s, reader, last_time, weight, aim, glancing = nil, nil, nil, 0, 1, false
+    used.yaw, used.pitch, raised, shown = 0, 0, 0, 0
     next_search, seen_at = 0, -1e9
     for _, f in pairs(filters) do head_look_math.forget(f) end
     head_look_camera.forget()

@@ -36,26 +36,32 @@ local last = { up = 0, right = 0, above = 0 }   -- the aim's height in radians a
 
 -- The game shoots at the middle of the screen, or along the barrel if the player turned on 3D ballistics
 -- (g_aimpos, a setting of the Modded Exes). With the head turned, the middle of the screen is where the
--- player looks. So the setting is borrowed for as long as the head is turned, and only then.
-local borrowed, ours = false, false  -- ours: the command on its way is this script's own
+-- player looks. So the setting is borrowed for as long as the head is turned, and only then. While the
+-- sights are up, g_aimpos_zoom counts in its place.
+local borrowed, ours = {}, false     -- ours: the command on its way is this script's own
 
-function shots_follow_gun(yes)
-    if yes == borrowed then return end
-    if yes and get_console_cmd(1, "g_aimpos") then return end           -- it is the player's own
-    borrowed = yes
+local function borrow(name, yes)
+    if yes == (borrowed[name] or false) then return end
+    if yes and get_console_cmd(1, name) then return end                 -- it is the player's own
+    borrowed[name] = yes
     ours = true
-    exec_console_cmd("g_aimpos " .. (yes and "on" or "off"))
+    exec_console_cmd(name .. (yes and " on" or " off"))
     ours = false
+end
+
+function shots_follow_gun(yes, zoomed)
+    borrow("g_aimpos", yes)
+    borrow("g_aimpos_zoom", yes and zoomed or false)
 end
 
 -- Another script gave the console a command. If it set g_aimpos, that is no longer borrowed: 3DSS for GAMMA
 -- turns it off under a grenade launcher and puts the player's own value back after it.
 function on_command(name)
-    if not ours and name == "g_aimpos" then borrowed = false end
+    if not ours then borrowed[name] = nil end
 end
 
 function give_back() shots_follow_gun(false) end
-function is_borrowed() return borrowed end
+function is_borrowed() return borrowed.g_aimpos or borrowed.g_aimpos_zoom or false end
 
 ---------------------------------------------------------------- what the gun is drawn with
 
@@ -81,8 +87,9 @@ end
 
 -- The camera a script can see is the one with the last turn on it, so that is worked back. A bodycam engine
 -- tells the aim itself.
+local carried = 0               -- how far up carry() has just taken the aim: the camera doesn't show it yet
 local function aim_up()
-    return head_look_compat.aim_up() or deg(head_look_math.aim_from_view(device().cam_dir.y, last.right, last.above, last.up))
+    return carried + (head_look_compat.aim_up() or deg(head_look_math.aim_from_view(device().cam_dir.y, last.right, last.above, last.up)))
 end
 
 local function no_turn() last.right, last.above = 0, 0 end
@@ -131,6 +138,26 @@ local function set(turn, slope)
     level.set_cam_effector_factor(turn.id, strength)
 end
 
+local function reachable(pitch, up)
+    return max(min(-STEEPEST - up, 0), min(max(STEEPEST - up, 0), pitch))
+end
+
+function can_carry(actor)
+    return actor.get_actor_direction ~= nil and actor.set_actor_direction ~= nil
+end
+
+-- Turns the player, as the mouse does: the aim and everything on it. Together with turn(), which then has
+-- to turn the view by that much less, the picture stands still while the gun comes along. To be called
+-- before turn(). Returns false while the turns aren't in the camera yet.
+function carry(actor, yaw, pitch)
+    if not (on and present()) then return false end
+    pitch = reachable(pitch, aim_up())
+    local at = actor:get_actor_direction()                              -- in radians, right and down positive
+    actor:set_actor_direction(at.x + rad(yaw), at.y - rad(pitch), at.z)
+    carried = pitch
+    return true
+end
+
 -- Turns the view by so many degrees from the aim. To be called once a frame. shots: should they follow
 -- the gun? Returns what it worked with, for the readout.
 local seen = {}
@@ -149,21 +176,23 @@ function turn(actor, yaw, pitch, roll, shots)
     end
 
     local up = aim_up()
+    carried = 0
     yaw = max(-WIDEST, min(WIDEST, yaw))
-    pitch = max(min(-STEEPEST - up, 0), min(max(STEEPEST - up, 0), pitch))
+    pitch = reachable(pitch, up)
     local fov = gun_fov(actor)
     local ratio = fov and head_look_math.gun_ratio(device().fov, fov) or 1
     local s = { head_look_math.strengths(rad(up), rad(yaw), rad(pitch), rad(roll), ratio) }
     for i, t in ipairs(TURNS) do set(t, s[i]) end
     last.up, last.right, last.above = rad(up), s[6], s[7]
-    shots_follow_gun(shots and fov ~= nil and not head_look_compat.launcher_up(actor) and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM)
+    shots_follow_gun(shots and fov ~= nil and not head_look_compat.launcher_up(actor) and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM,
+        axr_main.weapon_is_zoomed)
     seen.up, seen.ratio, seen.yaw, seen.pitch, seen.roll = up, ratio, yaw, pitch, roll
     return seen
 end
 
 -- Another level, another camera: the old one took the turns with it.
 function forget()
-    on, added, idle, last.up = false, -10, 0, 0
+    on, added, idle, last.up, carried = false, -10, 0, 0, 0
     no_turn()
     frame, gun.section = 0, false
     give_back()

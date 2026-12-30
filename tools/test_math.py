@@ -9,7 +9,7 @@ from pretend_game import MATH, L, check, near, run, source  # noqa: E402
 
 MUTANTS = {
     "no soft center": (MATH, "return 1 - (1 - CENTER) * tanh(r) / r", "return 1"),
-    "a dead center": (MATH, "local CENTER = 0.4", "local CENTER = 0"),
+    "a dead center": (MATH, "local CENTER = 0.45", "local CENTER = 0"),
     "each axis by itself": (MATH, "sqrt(yaw * yaw + pitch * pitch)", "abs(yaw)"),
     "left is right": (MATH, "return turn < 0 and -a or a", "return a"),
     "past the largest turn": (MATH, "    if a > soft then a", "    if false then a"),
@@ -29,9 +29,9 @@ def curve():
     m = load()
     turn = lambda x, y=0: x * m.easing(x, y, 6)  # noqa: E731
     slopes = [(turn(x / 10 + 0.05) - turn(x / 10 - 0.05)) / 0.1 for x in range(-300, 301)]
-    near("straight ahead is straight ahead", m.shape(0, 2, 60) + abs(m.easing(0, 0, 6) - 0.4), 0, 1e-9)
-    check("never loose: the center moves the view too", min(slopes) > 0.39, min(slopes))
-    near("less of it straight ahead", slopes[300], 0.4, 0.01)
+    near("straight ahead is straight ahead", m.shape(0, 2, 60) + abs(m.easing(0, 0, 6) - 0.45), 0, 1e-9)
+    check("never loose: the center moves the view too", min(slopes) > 0.44, min(slopes))
+    near("less of it straight ahead", slopes[300], 0.45, 0.01)
     near("the full strength further out", slopes[-1], 1, 0.01)
     check("never a pull: the strength changes by a tenth a degree at most, on average over one",
           max(abs(q - p) for p, q in zip(slopes, slopes[10:])) < 0.1, max(abs(q - p) for p, q in zip(slopes, slopes[10:])))

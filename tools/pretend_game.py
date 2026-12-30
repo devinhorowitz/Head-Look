@@ -8,6 +8,7 @@ A test file ends with run(TESTS, MUTANTS). With the name of a mutant as its argu
 a broken copy of the scripts, and must fail: tools/mutants.py does that for all of them.
 """
 import ctypes
+import math
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -133,6 +134,14 @@ class Failed(Exception):
 def check(what, ok, *seen):
     if not ok:
         raise Failed(what + (": " + ", ".join(map(str, seen)) if seen else ""))
+
+
+def turned(yaw, pitch=0, strength=2.7, most=60, soft=6, axis=0):
+    """How far the view should turn, worked out here once more: the feel Follow, unless told otherwise."""
+    r = math.hypot(yaw, pitch) / soft
+    a = (yaw, pitch)[axis] * strength * (1 - 0.55 * math.tanh(r) / r)
+    knee = 0.7 * most
+    return a if a <= knee else knee + (most - knee) * (1 - math.exp((knee - a) / (most - knee)))
 
 
 def near(what, value, goal, by=0.3):

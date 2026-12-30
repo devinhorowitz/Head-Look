@@ -8,7 +8,9 @@ local function angle(v, minus, plus)
 end
 
 -- the readout's two halves: what comes in, and what the view does with it
-local function lines(name, rate, pose, center, view, w, why, seen)
+local SIGHTS = { [0] = "the sights", "the gun tilted", "the launcher" }
+
+local function lines(name, rate, pose, center, view, w, why, seen, sights)
     local head = name and string.format("%s, %d changes a second, head %s %s %s", name, rate, angle(pose.yaw - center.yaw, "L", "R"),
         angle(pose.pitch - center.pitch, "D", "U"), angle(pose.roll - center.roll, "l", "r")) or "no tracker"
     local turn = why or w == 0 and "at rest" or string.format("view %s %s %s", angle(view.yaw * w, "L", "R"), angle(view.pitch * w, "D", "U"),
@@ -17,12 +19,13 @@ local function lines(name, rate, pose, center, view, w, why, seen)
         turn = turn .. string.format(", aim %s, gun x%.2f, shots %s", angle(seen.up, "D", "U"), seen.ratio,
             head_look_camera.is_borrowed() and "at the gun (borrowed)" or "as set in the game")
     end
+    if sights then turn = turn .. ", aiming with " .. (SIGHTS[sights] or sights) end
     return head, turn
 end
 
 -- second: true once a second, when the log gets the same
-function show(name, rate, pose, center, view, w, why, seen, second)
-    local head, turn = lines(name, rate, pose, center, view, w, why, seen)
+function show(name, rate, pose, center, view, w, why, seen, second, sights)
+    local head, turn = lines(name, rate, pose, center, view, w, why, seen, sights)
     -- on one line: the game's message field shows a line break as it is written
     actor_menu.set_msg(1, "Head Look: " .. head .. " | " .. turn, 0.3)
     if second then printf("[Head Look] %s; %s; weight %s", head, turn, string.format("%.2f", w)) end
