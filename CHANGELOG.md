@@ -2,8 +2,14 @@
 
 ## 0.2.1 — not released yet
 
-Found by thousands of games of random play, outside the game.
+Found outside the game, by thousands of games of random play and by the tests of Hall Effect Keys.
 
+- **A lean by the head ends gently.** At its end the body used to kick outward for a moment, by a few degrees.
+- **Second lean keys work.** If you gave a lean another key, pressing that one against your head stopped every lean.
+- **With lean keys that toggle** (`g_lookout_toggle`), your head no longer makes their lean smaller. It can't lean by itself
+  there: the game doesn't let a script hold such a key.
+- **From a lean key to your head without a break:** let go of Q or E while your head is tilted the same way, and you
+  no longer straighten up for a moment.
 - **No more flicker with older Modded Exes.** Where the game can't tell the mod how far up you aim, leaning with your head
   turned could throw the view from side to side in every frame. At a low frame rate it could also lose track of the aim.
 - **The view no longer jumps after the game's menu or a stutter.** It used to be where your head had gone in a single frame.

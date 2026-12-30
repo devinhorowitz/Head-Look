@@ -21,6 +21,7 @@ MUTANTS = {
 }
 GAMES, STEPS = 80, 60
 CENTER, PAUSE = 60, 61
+LEAN_KEYS = 16, 18, 200, 201                                # Q, E, and a second one for each
 ENGINES = (None, None, "W.make_bodycam(0, true)", "db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil")
 
 
@@ -112,7 +113,7 @@ class Player:
         self.w.press(dik)
 
     def finger(self):
-        dik = self.r.choice((16, 18))
+        dik = self.r.choice(LEAN_KEYS)
         self.w.finger(dik, not self.w.held[dik])
 
     def wall(self):
@@ -187,7 +188,7 @@ class Player:
         w.dt = 16
         self.g.head()
         self.g.option(demo=False)
-        for dik in (16, 18):
+        for dik in LEAN_KEYS:
             if w.held[dik]:
                 w.finger(dik, False)
         self.pass_time(500)

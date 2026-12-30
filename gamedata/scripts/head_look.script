@@ -266,7 +266,7 @@ local function say(id)
 end
 
 local function on_press(dik)
-    if head_look_lean.is_lean_key(dik) then head_look_lean.let_go(db.actor) end
+    head_look_lean.pressed(db.actor, dik)
     if dik == s.center_key then
         recenter()
         say("st_head_look_centered")
@@ -313,7 +313,7 @@ local function fail(err)
     printf("![Head Look %s] switched off after an error: %s", VERSION, err)
     pcall(head_look_camera.remove)                                      -- which may be what fails
     pcall(head_look_camera.give_back)
-    pcall(head_look_lean.let_go, db.actor)
+    pcall(head_look_lean.let_go, db.actor, true)
     pcall(head_look_head.hide)
 end
 
@@ -362,6 +362,6 @@ function on_game_start()
     RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
     RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
-    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor) end))
+    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))
     RegisterScriptCallback("actor_on_net_destroy", guarded(on_leave))
 end

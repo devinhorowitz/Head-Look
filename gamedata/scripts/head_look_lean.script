@@ -6,26 +6,61 @@
     That number is the game's for Q and E too, so it is given back whenever the head doesn't lean.
 
     A key under a finger always wins. Hall Effect Keys sets the same number by how deep Q or E is pressed, and
-    takes what it finds at the press for the full lean. So it has to be back by then: let_go() at the press.
+    takes what it finds at the first hold after a press for the full lean. So it has to be back by then: pressed().
+    wish() tells that mod what the head asks for, also while a finger is on a key.
 ]]
 
 local LEAST = 0.05              -- the smallest lean, as a share of the game's
 local END = 0.8                 -- a lean ends at this share of the tilt at which it began
+local LEANING = 8192            -- the first of the two bits in level.actor_moving_state() that say so; the other is twice that
 
 local full                      -- the game's own number, while it is borrowed
-local side = 0                  -- -1 while leaning to the left, 1 to the right
-local share = 0
+local side = 0                  -- -1 while the head leans the player to the left, 1 to the right
+local asked, share = 0, 0       -- the side the head asks for, and how much of the lean
+local fingers = {}              -- lean keys that were pressed by hand: the key -> its side
 
-function let_go(actor)
+local function give_back(actor)
     if full then actor:set_actor_lookout_coef(full) end
-    full, side, share = nil, 0, 0
+    full, side = nil, 0
+end
+
+-- Ends the head's lean. The game turns the body once more by the state it still has after the key is let go
+-- (g_Orientate comes before g_cl_ValidateMState), so the number waits for that, or the body would kick outward.
+-- To be called in every frame without a lean; now: the player is gone, or somebody else needs the number.
+function let_go(actor, now)
+    asked, share, side = 0, 0, 0
+    if full and (now or math.floor(level.actor_moving_state() / LEANING) % 4 == 0) then give_back(actor) end
 end
 
 -- another level, another player: nothing to give back
-function forget() full, side, share = nil, 0, 0 end
+function forget() full, side, asked, share, fingers = nil, 0, 0, 0, {} end
 
-function is_lean_key(dik)
-    return dik == bind_to_dik(key_bindings.kL_LOOKOUT) or dik == bind_to_dik(key_bindings.kR_LOOKOUT)
+local function side_of(dik)
+    local action = dik_to_bind(dik)
+    return action == key_bindings.kL_LOOKOUT and -1 or action == key_bindings.kR_LOOKOUT and 1 or nil
+end
+
+-- A key went down. Each lean may have two, and bind_to_dik() tells only the first, so they are kept here.
+function pressed(actor, dik)
+    local way = side_of(dik)
+    if not way then return end
+    if key_state(dik) == 1 then fingers[dik] = way end
+    give_back(actor)
+end
+
+-- the lean key under a finger, if there is one, and its side; two against each other are no side
+local function by_hand(left, right)
+    if key_state(left) == 1 then fingers[left] = -1 end                 -- it may have been down before the game began
+    if key_state(right) == 1 then fingers[right] = 1 end
+    local key, way
+    for dik, its in pairs(fingers) do
+        if key_state(dik) ~= 1 then
+            fingers[dik] = nil
+        else
+            key, way = dik, way and way ~= its and 0 or its
+        end
+    end
+    return key, way
 end
 
 function possible(actor)
@@ -34,17 +69,29 @@ end
 
 -- Once a frame. tilt: of the head, in degrees; from start on it leans, and at most all the way.
 function follow(actor, tilt, start, most)
-    local left, right = bind_to_dik(key_bindings.kL_LOOKOUT), bind_to_dik(key_bindings.kR_LOOKOUT)
     local way, from = tilt < 0 and -1 or 1, start * END
     local by = math.abs(tilt)
-    if by < (way == side and from or start) or key_state(left) == 1 or key_state(right) == 1 then return let_go(actor) end
-    if side ~= 0 and way ~= side then let_go(actor) end
+    -- with lean keys that toggle, a script can't hold one down, and the lean there is belongs to them
+    if get_console_cmd(1, "g_lookout_toggle") then return let_go(actor, true) end
+    if by < (way == asked and from or start) then return let_go(actor) end
+    asked, share = way, math.max(LEAST, math.min(1, (by - from) / math.max(1, most - from)))
+    local left, right = bind_to_dik(key_bindings.kL_LOOKOUT), bind_to_dik(key_bindings.kR_LOOKOUT)
+    local key, its = by_hand(left, right)
+    if key then
+        give_back(actor)
+        -- to the same side: held along with the finger, the lean goes on when that lets go
+        if its == way then level.hold_action(key) end
+        return
+    end
     side = way
     level.hold_action(way < 0 and left or right)
     full = full or actor:get_actor_lookout_coef()                       -- after the key: a mod that had it may give it back there
-    share = math.max(LEAST, math.min(1, (by - from) / math.max(1, most - from)))
     actor:set_actor_lookout_coef(full * share)
 end
 
--- how much of the game's lean, to the left below 0
+-- how much of the game's lean the head makes, to the left below 0
 function leaning() return side * share end
+
+-- For other mods: how much the head asks for, from -1 to 1. Unlike leaning(), also while a finger is on a lean key.
+-- 0 when the head may not lean.
+function wish() return asked * share end

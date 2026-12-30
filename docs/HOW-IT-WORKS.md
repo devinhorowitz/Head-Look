@@ -22,7 +22,8 @@ A tracker of another kind is one more reader: a table with `name` and `poll(pose
 `head_look.add_reader`. The top of `head_look.script` describes it.
 
 Other mods can ask for the game's own view with `head_look.suspend("their name", true)`, and end that with
-`false`. `head_look.state()` tells them what the view does.
+`false`. `head_look.state()` tells them what the view does. `head_look_lean.wish()` tells how much of a lean the head
+asks for, from -1 (left) to 1, also while a finger is on a lean key; 0 when it may not lean. Hall Effect Keys uses it.
 
 ## Why not the game's free look
 

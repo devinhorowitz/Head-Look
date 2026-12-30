@@ -14,8 +14,14 @@ MUTANTS = {
     "leans the other way": (LEAN, "way < 0 and left or right", "way < 0 and right or left"),
     "always the full lean": (LEAN, "actor:set_actor_lookout_coef(full * share)", "actor:set_actor_lookout_coef(full)"),
     "the keys stay weak": (LEAN, "    if full then actor:set_actor_lookout_coef(full) end\n", ""),
-    "against a finger": (LEAN, " or key_state(left) == 1 or key_state(right) == 1", ""),
-    "too late for the other mod": (CORE, "if head_look_lean.is_lean_key(dik) then head_look_lean.let_go(db.actor) end", ""),
+    "a kick at the end": (LEAN, "now or math.floor(level.actor_moving_state() / LEANING) % 4 == 0", "true"),
+    "leans with keys that toggle": (LEAN, 'if get_console_cmd(1, "g_lookout_toggle") then', "if false then"),
+    "knows only the first key": (LEAN, "if key_state(dik) == 1 then fingers[dik] = way end", ""),
+    "a finger that let go still counts": (LEAN, "if key_state(dik) ~= 1 then", "if false then"),
+    "upright between the finger and the head": (LEAN, "if its == way then level.hold_action(key) end", ""),
+    "the wish is the lean": (LEAN, "return asked * share", "return side * share"),
+    "against a finger": (LEAN, "    if key then\n", "    if false then\n"),
+    "too late for the other mod": (LEAN, "    give_back(actor)\nend\n\n-- the lean key", "end\n\n-- the lean key"),
     "asks before the other mod gave it back": (LEAN, "    level.hold_action(way < 0 and left or right)\n    full = full or actor:get_actor_lookout_coef()                       -- after the key: a mod that had it may give it back there\n",
                                                "    full = full or actor:get_actor_lookout_coef()\n    level.hold_action(way < 0 and left or right)\n"),
     "flutters where it begins": (LEAN, "local END = 0.8", "local END = 1"),
@@ -101,6 +107,68 @@ def by_the_head():
     near("and the gun", g.look.gun_yaw, 0, 0.1)
 
 
+def ends_gently():
+    """The game leans for one more step after the key: the number must not be back before that is over."""
+    for tilt, side in ((14, 1), (20, 1), (-20, -1)):
+        g = Game().head(0, 0, tilt).run(1500)
+        most, since = abs(g.w.lean), len(g.w.trace)
+        g.head().run(1500)
+        leans = [abs(f["lean"]) for f in g.frames(since)]
+        check("no kick at the end", max(leans) <= most + 0.01, most, max(leans))
+        check("upright, and the number is back", g.w.lean == 0 and g.w.lean_coef == 1, g.w.lean, g.w.lean_coef)
+    g = Game().head(0, 0, 14).run(1500)
+    since = len(g.w.trace)
+    g.head(0, 0, -14).run(1500)
+    check("nor from one side to the other", max(abs(f["lean"]) for f in g.frames(since)) < 11, max(abs(f["lean"]) for f in g.frames(since)))
+    g = Game().head(0, 0, 14).run(1500)
+    since = len(g.w.trace)
+    g.option(lean=False).run(1500)
+    check("nor when it is switched off", max(abs(f["lean"]) for f in g.frames(since)) < 11 and g.w.lean_coef == 1, g.w.lean_coef)
+
+
+def toggled_keys():
+    """With g_lookout_toggle a script can't hold a lean, so the head leaves it all alone."""
+    g = Game().set(toggle=True).do("W.finger(18, true) W.finger(18, false)").head(0, 0, -16).run(1500)
+    check("a lean switched on by E stays whole", g.w.lean == 45 and g.w.lean_coef == 1, g.w.lean, g.w.lean_coef)
+    near("and the head asks for nothing", g.lua.eval("head_look_lean.wish()"), 0, 0)
+    g = Game().head(0, 0, 20).run(1500).set(toggle=True).run(1500)
+    near("switched on in the middle of a lean", g.w.lean_coef, 1, 0)
+
+
+def second_keys():
+    """Each lean may have two keys, and bind_to_dik tells only the first."""
+    for key, side in ((200, -45), (201, 45)):
+        for tilt in (20, -20):
+            g = Game().head(0, 0, tilt).run(1500).do("W.finger(%d, true)" % key).run(1500)
+            near("the finger wins", g.w.lean, side, 0.1)
+            g.do("W.finger(%d, false)" % key).run(1500)
+            near("then the head", g.w.lean, (1 if tilt > 0 else -1) * 45 * (20 - 9.6) / (28 - 9.6), 1)
+
+
+def for_the_other_mod():
+    """What Hall Effect Keys builds on: wish(), and a lean that goes on as the finger lets go."""
+    wish = "head_look_lean.wish()"
+    g = Game(setup=HALL).head(0, 0, 20).run(1500)
+    asked = (20 - 9.6) / (28 - 9.6)
+    near("what the head asks for", g.lua.eval(wish), asked, 0.02)
+    g.do("W.finger(16, true)").run(500)
+    near("against a finger too", g.lua.eval(wish), asked, 0.02)
+    g.do("W.finger(16, false)").run(1000)
+    g.do("hall.depth = 0.8 W.finger(18, true)").run(1000)
+    near("and with one", g.lua.eval(wish), asked, 0.02)
+    near("which leans as far as it presses", g.w.lean, 36, 0.1)
+    g.do("hall.depth = %f" % asked).run(1000)               # as far as the head, so any break shows
+    since = len(g.w.trace)
+    g.do("W.finger(18, false)").run(1000)
+    leans = [f["lean"] for f in g.frames(since)]
+    check("from the finger to the head without a break", max(leans) - min(leans) < 0.3, min(leans), max(leans))
+    near("nothing is left behind", g.head().run(1500).w.lean_coef, 1, 0)
+    near("a head held straight asks for nothing", g.lua.eval(wish), 0, 0)
+    g.head(0, 0, -40).run(1500)
+    near("to the left, at most all the way", g.lua.eval(wish), -1, 0)
+    near("nothing where it may not lean", g.set(menu=True).run(500).lua.eval(wish), 0, 0)
+
+
 def not_always():
     for what, there, away in (("menu", True, False), ("talking", True, False), ("cam", 2, 0), ("freelook", 2, 0), ("moving", 4096, 0)):
         g = Game().set(**{what: there}).head(0, 0, 25).run(1500)
@@ -142,4 +210,4 @@ def beside_the_keys():
         near("and nothing is left behind", g.w.lean_coef, 1, 0)
 
 
-run([view_stays, aims_round_a_corner, by_the_head, not_always, beside_the_keys], MUTANTS)
+run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_always, beside_the_keys], MUTANTS)
