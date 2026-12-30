@@ -149,8 +149,7 @@ One at a time, then together. docs/BODYCAM.md says what to expect of each.
 - [ ] Zone Bodycam: the lens while the head turns, the crosshair, the markers.
 - [ ] Bodycam Collection.
 - [ ] The bodycam engine: the `ready` line says `bodycam engine, camera classic` (or `reference`) and `feel bodycam`.
-- [x] There, raise the sights while you look aside: the picture stands still. (2026-12-30: with 0.2.1 as it was, it swung by up to
-      8 degrees, in a run by a test script. With the engine's queue it moved less than one. Now the mod uses that.)
-- [ ] The same with the version that uses the queue by itself.
+- [ ] There, raise the sights while you look aside: the picture stands still. (2026-12-30, in a run by a test script: it swung
+      by up to 8 degrees, and by less than one with the engine's queue. The mod uses that now; this version hasn't run yet.)
 - [ ] There, steps 2 to 4 again. **Does the gun still point where the shots go?**
 - [ ] Its Classic and its Reference mode, and its Disabled preset, where the feel should be `follow`.

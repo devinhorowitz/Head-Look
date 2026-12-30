@@ -10,7 +10,7 @@ MUTANTS = {
     "always the bodycam feel": (CORE, 'head_look_compat.bodycam_mode() and "bodycam" or "follow"', '"bodycam"'),
     "never the bodycam feel": (CORE, 'head_look_compat.bodycam_mode() and "bodycam" or "follow"', '"follow"'),
     "the camera's lag counts as aim": (COMPAT, "    if broken or not (find", "    if true or not (find"),
-    "an unknown engine stops the mod": (COMPAT, "    local ok, v = pcall(function()", "    local ok, v = (function(f) return true, f() end)(function()"),
+    "an unknown engine stops the mod": (COMPAT, "    local ok, v = pcall(function()\n", "    local ok, v = (function(f) return true, f() end)(function()\n"),
     "the gun comes by the player's direction": (COMPAT, 'local queue = level.queue_actor_camera_delta', "local queue = nil"),
     "the queue takes degrees": (COMPAT, "queue(math.rad(yaw), -math.rad(pitch))", "queue(yaw, -pitch)"),
     "the queue goes up for down": (COMPAT, "queue(math.rad(yaw), -math.rad(pitch))", "queue(math.rad(yaw), math.rad(pitch))"),
