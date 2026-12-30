@@ -1,0 +1,38 @@
+name: Tracker report
+description: Tell others whether your head tracker works with Head Look.
+title: "Tracker: "
+body:
+  - type: markdown
+    attributes:
+      value: A tracker that doesn't work is worth a report too.
+  - type: input
+    id: tracker
+    attributes:
+      label: Tracker
+      description: Brand and model, or the program if you use a webcam or a phone.
+    validations:
+      required: true
+  - type: input
+    id: opentrack
+    attributes:
+      label: OpenTrack
+      description: Its version, and what you chose as the input.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: In the game
+      description: How did looking around, aiming and leaning go? Did anything go the wrong way? Which game or modpack is it?
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: What you changed in OpenTrack and in the mod's options, so others can do the same.
+  - type: textarea
+    id: log
+    attributes:
+      label: If something is off
+      description: Turn on "Show the values on screen" in the mod's options, try it again, and paste the lines that begin with [Head Look] from the game's log.

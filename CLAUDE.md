@@ -1,8 +1,8 @@
 # For Claude Code
 
 A head tracking add-on for S.T.A.L.K.E.R. Anomaly and GAMMA. Devin has a **Tobii Eye Tracker 5** and wants to look
-around with it, ideally together with the bodycam mods. It was written on a machine without the game: **nobody has
-seen it run in the game yet.** Your job is to try it, fix it and tune it.
+around with it, ideally together with the bodycam mods. It has been tried in GAMMA since 2026-12-29: looking, aiming and
+leaning work. The bodycam mods haven't been tried. Your job is to try the rest, fix it and tune it.
 
 ## Start here
 

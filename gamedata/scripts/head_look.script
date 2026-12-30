@@ -14,7 +14,7 @@
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 DEFAULTS = {                    -- the options page takes them from here
     on = true,

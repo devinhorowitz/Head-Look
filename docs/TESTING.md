@@ -30,9 +30,9 @@ Turn on **Show the values on screen**. One line, in two halves:
 
 The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines:
 
-- `[Head Look 0.1.0] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
+- `[Head Look 0.2.0] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
 - `poses from ...` and `no more poses from ...` as a tracker comes and goes.
-- `![Head Look 0.1.0] switched off after an error: ...` means the mod is off until the next load. Fix that first.
+- `![Head Look 0.2.0] switched off after an error: ...` means the mod is off until the next load. Fix that first.
 
 ## 1. It does no harm
 
@@ -44,22 +44,26 @@ The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines
 
 Turn on **Pretend head** and the values. It looks right, left, up and down in a round of 15 seconds.
 
-- [ ] **The view turns the way the readout says**, right for R and up for U.
+- [x] **The view turns the way the readout says**, right for R and up for U.
+      Devin, 2026-12-29: all the right way.
 - [x] The gun stays on the same point of the world. Aim at a post or a door handle and watch the muzzle.
 - [x] `aim` stays the same while only the head moves.
       Devin, 2026-12-29: the view turns and the gun stays. In the log over 67 seconds, `view` reached R38 and L38 as
       worked out beforehand, `aim` held at U3 to U4 through several rounds, `gun x1.65`, no errors.
 - [ ] The mouse still turns you as always, and W walks where the gun points.
-- [ ] Look aside and raise the sights: the view stands still and the gun comes to it. Lower them and turn your head back:
+- [x] Look aside and raise the sights: the view stands still and the gun comes to it. Lower them and turn your head back:
       the view stays on the target.
+      Devin, 2026-12-29: works; the swing was made gentler afterwards, and a recording shows it with a scope.
 - [ ] The same with the second sights (`aiming with the gun tilted` in the readout): the view goes on following the head,
       and shots land where the gun points.
 - [ ] Hold Q, then E, while the head is turned: the gun stays on the aim, and the view doesn't go up or down.
 - [ ] Tilt your head left and right: the player leans that way, further the more you tilt, and a wall stops it. Sitting,
       turning and looking down don't lean. Then Q and E lean as far as ever, lightly pressed ones less.
-- [ ] The head on screen turns, nods and tilts as you do, to the same side, without gaps or flicker, and goes away with a
+- [x] The head on screen turns, nods and tilts as you do, to the same side, without gaps or flicker, and goes away with a
       menu. Watch the frame rate with it on and off.
-- [ ] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
+      Devin, 2026-12-29: it matches, and a recording shows no gaps. The frame rate wasn't compared.
+- [x] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
+      Devin, 2026-12-29: in a recording, on both sides.
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
@@ -116,11 +120,14 @@ because the mod has borrowed it.
 In OpenTrack: input Tobii, output **freetrack 2.0 Enhanced**, Start. Its filter low at first, because both smooth: with Devin's
 Eye Tracker 5, OpenTrack's usual 1.5 degrees of rotation smoothing added about 120 ms and 0.3 added about 20.
 
-- [ ] OpenTrack's own picture moves with your head. If not, the trouble is before the mod; close Tobii Game Hub
+- [x] OpenTrack's own picture moves with your head. If not, the trouble is before the mod; close Tobii Game Hub
       and try again.
-- [ ] **Left, right, up, down and tilt all go the right way.** The tilt is the least sure. If one is wrong, swap
+      Devin, 2026-12-29: yes.
+- [x] **Left, right, up, down and tilt all go the right way.** The tilt is the least sure. If one is wrong, swap
       it in the options and write it down: the sign then has to be changed in `head_look_freetrack.script`.
-- [ ] `changes a second`: about 33?
+      Devin, 2026-12-29: all right, after turning on a mirror setting.
+- [x] `changes a second`: about 33?
+      Devin, 2026-12-29: a reading every 31 ms or so.
 - [ ] The delay: turn your head quickly. Compare Smoothing at 0, 40 and 80.
 - [ ] The center key. Then look away from the tracker and back: does the view jump?
 - [ ] Play for half an hour. Eyes tired, queasy, annoyed? Follow or Glance? Which strength and soft center?
