@@ -1,8 +1,8 @@
 # Looking with the eyes, through Beam Eye Tracker
 
 A plan, written on 2026-12-30 from Beam's public pages and documentation. **Nothing of it is built or decided, and no
-build starts without Devin's word.** Nothing here was run, neither in the game nor against Beam. The SDK wasn't
-downloaded, so its header and its samples weren't read.
+build starts without Devin's word, nor without Eyeware's written consent** (see Rules). Nothing here was run, neither
+in the game nor against Beam. The SDK wasn't downloaded, so its header and its samples weren't read.
 
 [Beam Eye Tracker](https://beam.eyeware.tech/) is a paid program by Eyeware that follows the head and the eyes with an
 ordinary webcam or a phone. Its SDK lets a game read where the player looks. The idea: the head goes on coming from
@@ -17,17 +17,23 @@ how this repository keeps to them, and which section each rule comes from.
 | Rule here | Section |
 |---|---|
 | **Nothing of Eyeware's comes into this repository or its downloads**: no library, header, sample or wrapper | 3.2(b): without Eyeware's written consent, the SDK and Beam's software may not be put on the Internet or passed on to others |
-| **Nobody accepts the terms for somebody else.** Downloading the SDK accepts them, so everyone downloads it themselves | 1.2 |
+| **Nobody accepts the terms for somebody else.** Downloading, accessing or using the SDK accepts them, so everyone does that themselves | 1.2 |
 | Beam, and the account for it, are everyone's own as well | 1.4, 3.2(c) |
 | Wherever the feature is described, it says that the eye tracking is Eyeware's Beam | 3.2(a) |
 | The gaze stays inside Head Look: no call hands it to other scripts | 3.2(f) |
 | The gaze is never written to the log or to a file, and never sent anywhere. The option is off until the player turns it on, its text says what is read, and a mark is on screen while it is read | 4.2 |
 | The option's text says that Beam is not a medical device | 3.4 |
-| What comes with the SDK and isn't in its public documentation stays out of here | 5.3 |
+| **Nothing taken from the SDK's files comes into this repository**, not even retyped: no struct layout, no constant's number. The script would need both, so it can't be published without Eyeware's written consent | 5.3: any information about the SDK is confidential |
 | Without Beam, or without its library, the mod works as before: Eyeware may change or end the SDK at any time | 9 |
 
-A release that carries Beam's library would need Eyeware's written consent first. Asking Eyeware is Devin's decision, as
+**Eyeware's written consent comes first, before anything is built.** The script has to declare the SDK's structs and
+constants, and in this public repository that would disclose them. The consent has to cover those declarations, the
+players' use of the library, and the library itself if a release is to carry it. Asking Eyeware is Devin's decision, as
 asking Tobii is ([Roadmap](ROADMAP.md)).
+
+Two things in the terms are Devin's to judge. 1.1 says the SDK "may include user documentation" that is online, so
+reading that documentation may already count as accessing the SDK. And 2 gives the license for one's own applications;
+whether a player who copies the library into a mod is covered isn't said.
 
 `tools/build.py` already refuses a mod with a `.dll` or an `.exe` in it.
 
@@ -66,22 +72,22 @@ A reader for Beam would look like `head_look_freetrack.script`: C types declared
 loaded, a table handed to Head Look. It needs no change to the engine.
 
 - **64-bit on both sides**: the game, and the SDK's library for Windows.
-- **The game's LuaJIT is 2.0.4** (`tools/lua_jit.py`). Two of the SDK's calls take or give a struct by value. LuaJIT runs
-  such calls without compiling them, which doesn't matter at one call a frame.
+- **The game's LuaJIT is 2.0.4** (`tools/lua_jit.py`). Two of the SDK's calls take or give a struct by value. LuaJIT
+  runs such calls without compiling them, which doesn't matter at one call a frame.
 - **Ask, don't be called.** LuaJIT's callbacks are slow, and Beam would call from threads of its own.
 - **A crash inside a library can't be caught.** `pcall` and `guarded` stop Lua's errors, not a fault in native code. So
   the library is loaded only once the player has turned the option on.
 - **Beam needs the game window's rectangle**, in pixels of the desktop, to say where in the window the player looks. Its
   sample sends it again every three seconds. A script can ask Windows for it through `ffi`.
 - **The constants' numbers and the structs' exact layout** have to come from the SDK's header. The online reference
-  names every call and field, but the numbers weren't found in it.
+  names every call and field, but the numbers weren't found in it. That is why the consent comes first: see Rules.
 
 ### Where the library would come from
 
 | From | For whom | But |
 |---|---|---|
-| The SDK, from Eyeware's site | Everyone | Each player accepts the SDK's terms and copies a file by hand |
-| OpenTrack, whose input for Beam is built with the SDK | Players with a 64-bit OpenTrack that has it | In OpenTrack's code since late 2026. No released installer was looked at |
+| The SDK, from Eyeware's site | Everyone, if the terms allow it: see Rules | Each player accepts the SDK's terms and copies a file by hand |
+| OpenTrack, whose input for Beam is built with the SDK | Players with a 64-bit OpenTrack that has it | In OpenTrack's code since December 2026, for 64-bit only. The newest release, 2026.1.0 of December 2025, is older, and its Windows downloads are 32-bit |
 | Beam's own installation | Not known | Beam brings the real code. Whether the loader is there too wasn't found out |
 | Head Look's download | Everyone | Only with Eyeware's written consent: see Rules |
 
@@ -135,16 +141,17 @@ Each forgives a wrong gaze less than the one before.
 
 ## The plan, step by step
 
-For whoever builds it, once Devin says so. It takes Beam, set up and running, and the SDK unpacked in a folder outside
-this repository.
+For whoever builds it, once Eyeware has agreed in writing and Devin says so. It takes Beam, set up and running, and
+the SDK unpacked in a folder outside this repository.
 
 1. **Outside the game first.** A small Lua file, run by LuaJIT 2.0 on Windows, loads the library by its full path, makes
    a handle, asks for ten seconds, prints the gaze and gives the handle back. The declarations are written by hand, from
-   the header, under names that begin with `head_look_`, as in `head_look_freetrack.script`. If this doesn't work,
-   nothing below does.
-2. **`head_look_beam.script`.** It loads the library only while the option is on, makes the handle at the first update,
-   asks once a frame with a wait of 0, and gives the handle back on `actor_on_net_destroy`. Every call is inside `pcall`.
-   After one failure the reader is out for the session, with one line in the log.
+   the header, under names that begin with `head_look_`, as in `head_look_freetrack.script`. The file stays outside this
+   repository, as the SDK does. If this doesn't work, nothing below does.
+2. **`head_look_beam.script`**, with those declarations, as far as the consent allows them here. It loads the library
+   only while the option is on, makes the handle at the first update, asks once a frame with a wait of 0, and gives
+   the handle back on `actor_on_net_destroy`. Every call is inside `pcall`. After one failure the reader is out for
+   the session, with one line in the log.
 3. **The window's rectangle.** From Windows through `ffi`, in pixels of the desktop: at the start, every three seconds,
    and after the resolution has changed.
 4. **A gaze is not a head's pose.** `head_look.add_gaze_reader` beside `add_reader`: a table with `name` and
@@ -153,13 +160,21 @@ this repository.
 5. **Beam is never started unasked.** The call that starts it can take seconds. It belongs behind an option of its own,
    and never in the update.
 6. **The pretend game learns it.** A pretend Beam library for `tools/pretend_game.lua`, so that `tools/build.py`,
-   `tools/mutants.py` and the random games pass on machines without Beam, GitHub's among them.
-7. **Show it.** The dot and the values in `head_look_display.script`, and a small mark that is on screen for as long as
-   the gaze is read.
+   `tools/mutants.py` and the random games pass on machines without Beam, GitHub's among them. It has the same structs
+   in it, so the same consent.
+7. **Show it.** The dot and the values on screen, and a small mark that is there for as long as the gaze is read. The
+   readout's `show()` in `head_look_display.script` writes its line to the log as well, once a second. The gaze must not
+   be in that line: it gets one of its own, for the screen only, and a test that no gaze reaches the log.
 8. **The eyes lead the view.** In `shaped()`: Beam's camera by the eyes, in degrees, times a strength of its own, before
-   the limits. It gets a smoothing of its own, and none of it is left while aiming.
-9. **The gun comes to where the eyes look.** In `bring_gun()`: toward the gaze's point while the gaze is fresh and Beam
-   calls its confidence medium or high, and as today otherwise.
+   the limits. It gets a smoothing of its own, and none of it is left while aiming. `head_look.state()` tells other
+   scripts the turn of the view, so it has to leave the eyes' part out.
+9. **The gun comes to where the eyes look.** In `bring_gun()`: toward the gaze's point while the gaze is fresh and
+   Beam calls its confidence medium or high, and as today otherwise. Today the picture stands still, because the gun
+   comes to its middle. A gaze to the side of the middle means that **the picture has to move** until that point is in
+   the middle, and the eyes move with it. So the gaze's point is taken once, when the sights go up, and turned into a
+   direction in the world; asked again on the way, the gun would run after the eyes. `bring_gun()` keeps `used`
+   between 0 and the view's turn, which no longer holds then. How far and how fast the picture may move is a matter of
+   feel.
 10. **The option and its texts**, in both languages, off by default. The text says what is read, that it stays in the
     game, that the tracking is Eyeware's Beam, and that Beam is not a medical device.
 11. **The papers.** "Looking with the eyes" in [the roadmap](ROADMAP.md), a part of its own in [Testing](TESTING.md),
@@ -168,8 +183,8 @@ this repository.
 The calls it takes, as the online C reference names them; check each against the header: `EW_BET_API_Create`,
 `EW_BET_API_Destroy`, `EW_BET_API_UpdateViewportGeometry`, `EW_BET_API_WaitForNewTrackingStateSet`,
 `EW_BET_API_CreateAndFillLatestTrackingStateSet`, `EW_BET_API_GetUserState`, `EW_BET_API_DestroyTrackingStateSet` and
-`EW_BET_API_GetTrackingDataReceptionStatus`. The smoothed camera takes `EW_BET_API_SampleAndFillSmoothSimGameCameraState`
-and `EW_BET_API_ComputeSmoothSimGameCameraTransformParameters`.
+`EW_BET_API_GetTrackingDataReceptionStatus`. The smoothed camera takes
+`EW_BET_API_SampleAndFillSmoothSimGameCameraState` and `EW_BET_API_ComputeSmoothSimGameCameraTransformParameters`.
 
 **Done when** the values follow the eyes; the game plays as before with Beam closed, with the library missing and with
 the option off; and `git ls-files` shows nothing of Eyeware's.
@@ -181,7 +196,8 @@ the option off; and `git ls-files` shows nothing of Eyeware's.
 - Whether Beam's Compatibility driver fills the very memory Head Look reads.
 - Whether the SDK still gives data while Beam's own driver is off.
 - Whether Beam's installation has the loader library in it.
-- Whether a released OpenTrack has the input for SDK 2.x.
+- When OpenTrack releases its input for SDK 2.x, and whether as a 64-bit program.
+- Whether Eyeware would agree. Nobody has asked.
 - The load on the processor of a head tracker and Beam beside the game, and whether a tracker's infrared light disturbs
   a webcam's picture.
 - How exact the Eye Tracker 5's gaze is, in numbers.
@@ -189,8 +205,9 @@ the option off; and `git ls-files` shows nothing of Eyeware's.
 
 ## Read for this
 
-On 2026-12-30. The licensing terms were read in full. Most of the SDK's documentation was read as summaries, so its short
-quotes here are less sure than the sections of the terms.
+On 2026-12-30. The licensing terms were read in full. Most of the SDK's documentation was read as summaries, so its
+short quotes here are less sure than the sections of the terms. Checked again the same day against the terms,
+OpenTrack's code and releases, and this mod's scripts; not against the SDK's documentation.
 
 - Eyeware: the [Beam SDK Licensing Terms](https://beam.eyeware.tech/sdk-license), the
   [developers' page](https://beam.eyeware.tech/developers/), the [game connection](https://beam.eyeware.tech/game-connection/),
