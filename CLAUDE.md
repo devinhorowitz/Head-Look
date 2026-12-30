@@ -38,6 +38,8 @@ leaning work. The bodycam mods haven't been tried. Your job is to try the rest, 
   `head_look_camera.script` or `head_look_math.script`.
 - [docs/BODYCAM.md](docs/BODYCAM.md): what the bodycam mods do, with sources.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what could come next.
+- [docs/BEAM.md](docs/BEAM.md): a plan for looking with the eyes, through Beam Eye Tracker. Not built, and not to be built
+  before Devin says so.
 - `tools/pretend_game.lua` is the game as the tests see it, `tools/fake_tracker.py` a pretend OpenTrack.
 - `python tools/mutants.py` breaks the mod in over 130 ways and sees whether the tests notice. Run it after
   changing tests or the core.
@@ -55,6 +57,7 @@ leaning work. The bodycam mods haven't been tried. Your job is to try the rest, 
 - Whatever depends on another mod belongs in `head_look_compat.script`.
 - Write our own code. The bodycam mods' licenses don't allow copying, apart from Bodycam Collection.
 - **Nothing from Tobii in here**: no library, header or sample. docs/ROADMAP.md says why.
+- **Nothing from Eyeware's Beam SDK in here** either: no library, header, sample or wrapper. docs/BEAM.md says why.
 - **Ask Devin first** before making this repository public, publishing a release, writing to other authors or Tobii, or
   opening pull requests or issues in other people's repositories.
 - A change that players notice goes into CHANGELOG.md, and `VERSION` in `head_look.script` has to be there.
