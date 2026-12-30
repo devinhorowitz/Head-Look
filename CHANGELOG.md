@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Your head on screen:** a head that turns, nods and tilts as yours does, with its three axes, for videos and to see what
+  the tracker sees. It works like a mirror, and is gray while no tracker sees you. Its place and size are options.
+- **Head leans on the keys of Hall Effect Keys:** that mod's picture shows a lean by the head on Q or E, as deep as it goes.
 - **Tilt your head to lean**, as with Q and E and as far as you tilt. It begins at 12 degrees and is a full lean at 28;
   both can be set. A lean key always counts more, and Hall Effect Keys works beside it. An option.
 - **A lean no longer moves the turned view.** With the head turned, leaning used to take the view up or down by as much as

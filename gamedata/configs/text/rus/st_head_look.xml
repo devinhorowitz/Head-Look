@@ -60,6 +60,33 @@
 	<string id="ui_mcm_head_look_demo_desc">
 		<text>Вместо вас влево, вправо, вверх и вниз смотрит условная голова. Трекер не нужен.</text>
 	</string>
+	<string id="ui_mcm_head_look_picture_heading">
+		<text>Ваша голова на экране</text>
+	</string>
+	<string id="ui_mcm_head_look_head">
+		<text>Показывать голову</text>
+	</string>
+	<string id="ui_mcm_head_look_head_desc">
+		<text>Голова, которая поворачивается и наклоняется вместе с вашей, как в зеркале. Для видео и чтобы видеть, что видит трекер. Она серая, пока трекер вас не видит.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_size">
+		<text>Размер (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_size_desc">
+		<text>100 — около четверти высоты экрана.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_x">
+		<text>Место по ширине экрана (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_x_desc">
+		<text>0 — левый край, 100 — правый. Клавиши Hall Effect Keys стоят на 50, если вы их не двигали.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_y">
+		<text>Место по высоте экрана (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_y_desc">
+		<text>0 — верх, 100 — низ.</text>
+	</string>
 	<string id="ui_mcm_head_look_fight_heading">
 		<text>В бою</text>
 	</string>

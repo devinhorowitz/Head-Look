@@ -15,6 +15,7 @@ at `5bfd2f8` (2026-12-26), under `src/`.
 | `head_look_demo.script` | The reader for the pretend head |
 | `head_look_compat.script` | All that depends on another mod or engine |
 | `head_look_display.script` | The values on screen and in the log |
+| `head_look_head.script` | The head on screen: 142 triangles, each made of two turned rectangles |
 | `head_look_mcm.script` | The options page |
 
 A tracker of another kind is one more reader: a table with `name` and `poll(pose, now)`, handed to

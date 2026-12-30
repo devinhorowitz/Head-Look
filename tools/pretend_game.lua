@@ -11,6 +11,7 @@ W = {
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
     aimpos = false, aimpos_zoom = true, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
     sway = 0, wall = 90, lean = 0, lean_coef = 1, wish = {}, held = {}, moving = 0,   -- lean: the body's, degrees to the right; held: keys under a finger
+    width = 2560, height = 1440, windows = {}, panels = {}, pictures = {},
     effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
 }
 
@@ -236,7 +237,7 @@ end
 function device()
     local v = W.view or base()
     local d, n = v.d, v.n
-    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov }
+    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov, width = W.width, height = W.height }
 end
 axr_main = { weapon_is_zoomed = false }
 actor_menu = {
@@ -246,6 +247,72 @@ actor_menu = {
         W.says[#W.says + 1] = text end,
     is_hud_free = function() return not W.menu end,
 }
+
+-- The interface: ui/UIWindow_script.cpp and ui/UIStatic_script.cpp. W.panels are on screen; what is drawn, and
+-- where, W.drawn() tells by the rules of CUIStatic::DrawTexture and CUIStaticItem::RenderInternal(angle).
+local function vector_like(names)
+    return function()
+        return { set = function(self, ...) for i, n in ipairs(names) do self[n] = assert(tonumber((select(i, ...)))) assert(self[n] == self[n]) end return self end }
+    end
+end
+vector2, Frect = vector_like({ "x", "y" }), vector_like({ "x1", "y1", "x2", "y2" })
+function GetARGB(a, r, g, b)
+    for _, v in ipairs({ a, r, g, b }) do assert(v >= 0 and v <= 255 and v % 1 == 0, "color " .. tostring(v)) end
+    return { a, r, g, b }
+end
+local window = {
+    SetAutoDelete = function(self, yes) self.auto = yes end,
+    SetWndPos = function(self, at) self.x, self.y = at.x, at.y end,
+    SetWndSize = function(self, to) assert(to.x >= 0 and to.y >= 0) self.w, self.h = to.x, to.y end,
+    AttachChild = function(self, child) assert(child.auto, "a window nobody deletes") self.children[#self.children + 1] = child end,
+    Show = function(self, yes) assert(type(yes) == "boolean") self.hidden = not yes end,
+    Enable = function(self, yes) self.enabled = yes end,
+}
+local static = {
+    InitTexture = function(self, name) assert(W.pictures[name], "no texture " .. name) self.texture = name end,
+    SetTextureRect = function(self, r) assert(self.texture, "InitTexture forgets it") self.rect = r end,
+    SetStretchTexture = function(self, yes) self.stretch = yes end,
+    SetTextureColor = function(self, c) self.color = c end,
+    EnableHeading = function(self, yes) self.turned = yes end,
+    SetHeading = function(self, a) assert(a == a) self.heading = a end,
+}
+local text = {}
+for _, name in ipairs({ "SetFont", "SetTextColor", "SetTextComplexMode", "SetTextAlignment", "SetVTextAlignment", "SetText" }) do
+    text[name] = function(self, v) assert(v ~= nil) self["_" .. name] = v end
+end
+local function kind_of(own)
+    for k, v in pairs(window) do own[k] = v end
+    return function()
+        W.windows[#W.windows + 1] = setmetatable({ children = {} }, { __index = own })
+        return W.windows[#W.windows]
+    end
+end
+CUIScriptWnd, CUIStatic, CUITextWnd = kind_of({}), kind_of(static), kind_of(text)
+function GetFontLetterica18Russian() return "18" end
+function get_hud()
+    return {
+        AddDialogToRender = function(_, p) assert(not W.panels[p]) W.panels[p] = true end,
+        RemoveDialogToRender = function(_, p) assert(W.panels[p]) W.panels[p] = nil end,
+    }
+end
+function W.drawn()                                          -- the corners in pixels, from the back to the front
+    local out = {}
+    for p in pairs(W.panels) do
+        for _, c in ipairs(p.hidden and {} or p.children) do
+            if not c.hidden and c.texture then
+                local kx, a, corners = (W.height / W.width) / (768 / 1024), c.turned and c.heading or 0, {}
+                for i, q in ipairs({ { 0, 0 }, { c.w, 0 }, { c.w, c.h }, { 0, c.h } }) do
+                    local x, y = q[1] - c.w / 2, q[2] - c.h / 2
+                    corners[i] = { (c.x + c.w / 2 + (x * cos(a) + y * sin(a)) * kx) * W.width / 1024, (c.y + c.h / 2 + y * cos(a) - x * sin(a)) * W.height / 768 }
+                end
+                out[#out + 1] = { texture = c.texture:match("[^\\]+$"), color = c.color, corners = corners }
+            elseif not c.hidden then
+                out[#out + 1] = { text = c._SetText, x = (c.x + c.w / 2) * W.width / 1024, y = (c.y + c.h / 2) * W.height / 768, color = c._SetTextColor }
+            end
+        end
+    end
+    return out
+end
 game = { translate_string = function(id) return W.strings[id] or id end }
 db = { actor = {
     get_actor_lookout_coef = function() return W.lean_coef end,

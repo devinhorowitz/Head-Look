@@ -22,9 +22,9 @@ from lua_jit import L  # noqa: E402
 ROOT = os.path.dirname(HERE)
 GAMEDATA = os.path.join(ROOT, "gamedata")
 NAMES = ("head_look", "head_look_camera", "head_look_compat", "head_look_demo", "head_look_display", "head_look_freetrack",
-         "head_look_lean", "head_look_math", "head_look_mcm")
+         "head_look_head", "head_look_lean", "head_look_math", "head_look_mcm")
 SCRIPTS = {name: "scripts/%s.script" % name for name in NAMES}
-CORE, CAMERA, COMPAT, DEMO, DISPLAY, READER, LEAN, MATH, OPTIONS = (SCRIPTS[n] for n in NAMES)
+CORE, CAMERA, COMPAT, DEMO, DISPLAY, READER, HEAD, LEAN, MATH, OPTIONS = (SCRIPTS[n] for n in NAMES)
 TEXTS = {lang: "configs/text/%s/st_head_look.xml" % lang for lang in ("eng", "rus")}
 
 mutant = None                   # (file, text, replacement) while a broken copy is tested
@@ -62,6 +62,7 @@ class Game:
         w.strings = self.lua.table_from(strings())
         w.files = self.lua.table_from({f: self.lua.table_from(v) for f, v in turns().items()} if files else {})
         w.options = self.lua.table_from({"head_look/" + k: v for k, v in (options or {}).items()})
+        w.pictures = self.lua.table_from({"ui\\head_look\\" + f[:-4]: True for f in os.listdir(os.path.join(GAMEDATA, "textures", "ui", "head_look"))})
         self.memory = ctypes.create_string_buffer(fake_tracker.SIZE)
         self.count, self.pose, self.sends = 0, dict(yaw=0, pitch=0, roll=0), tracker
         w.tracker = self._send

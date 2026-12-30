@@ -57,6 +57,9 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [ ] Hold Q, then E, while the head is turned: the gun stays on the aim, and the view doesn't go up or down.
 - [ ] Tilt your head left and right: the player leans that way, further the more you tilt, and a wall stops it. Sitting,
       turning and looking down don't lean. Then Q and E lean as far as ever, lightly pressed ones less.
+- [ ] The head on screen turns, nods and tilts as you do, to the same side, without gaps or flicker, and goes away with a
+      menu. Watch the frame rate with it on and off.
+- [ ] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.

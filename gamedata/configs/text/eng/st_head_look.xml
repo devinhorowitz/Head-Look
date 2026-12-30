@@ -60,6 +60,33 @@
 	<string id="ui_mcm_head_look_demo_desc">
 		<text>A pretend head looks left, right, up and down in place of yours. It needs no tracker.</text>
 	</string>
+	<string id="ui_mcm_head_look_picture_heading">
+		<text>Your head on screen</text>
+	</string>
+	<string id="ui_mcm_head_look_head">
+		<text>Show your head</text>
+	</string>
+	<string id="ui_mcm_head_look_head_desc">
+		<text>A head that turns and tilts as yours does, like in a mirror. For videos, and to see what the tracker sees. It is gray while no tracker sees you.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_size">
+		<text>Its size (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_size_desc">
+		<text>100 is about a quarter of the screen's height.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_x">
+		<text>Its place across the screen (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_x_desc">
+		<text>0 is the left edge, 100 the right one. The keys of Hall Effect Keys are at 50 unless you moved them.</text>
+	</string>
+	<string id="ui_mcm_head_look_head_y">
+		<text>Its place down the screen (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_head_y_desc">
+		<text>0 is the top, 100 the bottom.</text>
+	</string>
 	<string id="ui_mcm_head_look_fight_heading">
 		<text>In a fight</text>
 	</string>

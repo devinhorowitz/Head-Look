@@ -41,6 +41,10 @@ DEFAULTS = {                    -- the options page takes them from here
     pause_key = -1,
     demo = false,
     show = false,
+    head = true,                -- the player's head on screen, head_look_head.script
+    head_size = 100,
+    head_x = 70,                -- % of the way across and down the screen; the keys of Hall Effect Keys are at 50
+    head_y = 97,
 }
 
 -- Ready-made sets of the sliders. The bodycam one is calmer, because the bodycam engines move the view
@@ -132,9 +136,20 @@ end
 
 ---------------------------------------------------------------- every frame
 
+-- A picture that fails is only not drawn: the view goes on.
+local no_head = false
+local function show_head(...)
+    if no_head then return end
+    local ok, err = pcall(head_look_head.draw, ...)
+    if ok then return end
+    no_head = true
+    printf("![Head Look %s] the head isn't shown after an error: %s", VERSION, err)
+    pcall(head_look_head.hide)
+end
+
 local filters = { yaw = {}, pitch = {}, roll = {} }
 local view = { yaw = 0, pitch = 0, roll = 0 }
-local tilt = 0                  -- of the head, smoothed
+local head = { yaw = 0, pitch = 0, roll = 0 }   -- how the player's is turned, smoothed
 local last_time = nil
 local weight, aim = 0, 1        -- how much of the turn there is: with everything else, and with the sights up
 local glancing = false
@@ -148,7 +163,7 @@ end
 
 local function shaped(dt)
     local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
-    tilt = roll
+    head.yaw, head.pitch, head.roll = yaw, pitch, roll
     local step, share = FASTEST * dt, head_look_math.easing(yaw, pitch, s.soft_center)
     view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most), step)
     view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch * share, s.pitch_strength, s.pitch_most), step)
@@ -210,7 +225,7 @@ local function on_update()
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
     if there and seen_at == now then shaped(dt) end
     if s.lean and not why and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
-        head_look_lean.follow(actor, tilt, s.lean_start, s.lean_full)
+        head_look_lean.follow(actor, head.roll, s.lean_start, s.lean_full)
     else
         head_look_lean.let_go(actor)
     end
@@ -234,6 +249,7 @@ local function on_update()
     end
     local second = measure(now)
     if s.show then head_look_display.show(reader and reader.name, rate, pose, center, out, w, why, seen, second, sights) end
+    if s.head and s.on then show_head(head.yaw, head.pitch, head.roll, there, now, s) end
 end
 
 ---------------------------------------------------------------- the player's keys
@@ -259,7 +275,8 @@ end
 
 ---------------------------------------------------------------- settings, beginning and end
 
-local PERCENT = { yaw_strength = true, pitch_strength = true, roll_strength = true, smooth = true, aim_strength = true }
+local PERCENT = { yaw_strength = true, pitch_strength = true, roll_strength = true, smooth = true, aim_strength = true,
+    head_size = true, head_x = true, head_y = true }
 
 local function load_settings()
     local n = {}
@@ -294,6 +311,7 @@ local function fail(err)
     pcall(head_look_camera.remove)                                      -- which may be what fails
     pcall(head_look_camera.give_back)
     pcall(head_look_lean.let_go, db.actor)
+    pcall(head_look_head.hide)
 end
 
 local function on_first_update()
@@ -303,11 +321,13 @@ local function on_first_update()
         error("this game can't turn the camera from a script: it needs the Modded Exes")
     end
     load_settings()
+    head_look_compat.show_leans()
     printf("[Head Look %s] ready: %s; feel %s; %s ways to read a head", VERSION, head_look_compat.describe(), s.feels, #readers)
 end
 
 local function on_options()
     load_settings()
+    head_look_head.hide()                                               -- it comes back where it now belongs
     if reader and (reader.demo or false) ~= s.demo then reader = nil end
     printf("[Head Look %s] options: %s, feel %s", VERSION, s.on and "on" or "off", s.feels)
 end
