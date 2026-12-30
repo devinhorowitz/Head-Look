@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pretend_game import CAMERA, COMPAT, CORE, LEAN, MATH, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "a second pressed() takes the other mod's number": (LEAN, "    full, side = nil, 0\nend", "    side = 0\nend"),
     "a lean drags the view along": (CAMERA, "rad(roll), ratio, lean) }", "rad(roll), ratio, 0) }"),
     "the lean is never read": (CAMERA, "if last.yaw and (leaning or lean ~= 0) then", "if false then"),
     "steps are taken for a lean": (CAMERA, "if last.yaw and (leaning or lean ~= 0) then", "if last.yaw then"),
@@ -170,6 +171,11 @@ def for_the_other_mod():
     g.head(0, 0, -40).run(1500)
     near("to the left, at most all the way", g.lua.eval(wish), -1, 0)
     near("nothing where it may not lean", g.set(menu=True).run(500).lua.eval(wish), 0, 0)
+    # it calls pressed() by itself before it takes the number, and maybe once more after that
+    g = Game().head(0, 0, 20).run(1500)
+    near("borrowed", g.w.lean_coef, asked, 0.02)
+    near("given back when asked", g.do("head_look_lean.pressed(db.actor, 18)").w.lean_coef, 1, 0)
+    near("a second call leaves the other mod's number", g.do("W.lean_coef = 0.5 head_look_lean.pressed(db.actor, 18)").w.lean_coef, 0.5, 0)
 
 
 def not_while_running():
