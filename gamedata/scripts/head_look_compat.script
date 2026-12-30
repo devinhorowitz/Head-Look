@@ -61,6 +61,11 @@ function sights(actor)
     return known and kind or 0
 end
 
+-- mods that lean by a number of their own; the head stays out of it beside them
+function leans_itself()
+    return rawget(_G, "dlac") ~= nil or rawget(_G, "dynamic_leans_and_crouch") ~= nil
+end
+
 -- Which add-ons with a bodycam look are there. Head Look needs nothing from them: it is for the log.
 function addons()
     local found = {}

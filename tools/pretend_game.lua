@@ -10,6 +10,7 @@ W = {
     fov = 75, hud_fov = 0.45, zoom = false, zoom_type = 0, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
     aimpos = false, aimpos_zoom = true, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
+    sway = 0, wall = 90, lean = 0, lean_coef = 1, wish = {}, held = {}, moving = 0,   -- lean: the body's, degrees to the right; held: keys under a finger
     effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
 }
 
@@ -49,7 +50,9 @@ end
 
 local function base()                                       -- the first-person camera, where the mouse has it
     local y, p = rad(W.yaw), rad(W.pitch)
-    return { d = { sin(y) * cos(p), sin(p), cos(y) * cos(p) }, n = { -sin(y) * sin(p), cos(p), -cos(y) * sin(p) } }
+    local d, n = { sin(y) * cos(p), sin(p), cos(y) * cos(p) }, { -sin(y) * sin(p), cos(p), -cos(y) * sin(p) }
+    local roll = rad(W.lean / 4 + W.sway)                            -- CActor::cam_Update: a quarter of the body's lean, around the aim
+    return { d = d, n = add({ n[1] * cos(roll), n[2] * cos(roll), n[3] * cos(roll) }, sin(roll), cross(n, d)) }
 end
 
 -- Runs the effectors; what a hud-affecting one adds goes to the gun's camera too (ProcessCameraEffector)
@@ -122,6 +125,13 @@ function W.frame()
     if W.main_menu then return end                          -- the game stands still behind its menu
     axr_main.weapon_is_zoomed = W.zoom
     if W.tracker then W.tracker(W.now) end
+    for dik in pairs(W.held) do level.hold_action(dik) end
+    -- CActor::shedule_Update: the lean goes by the keys held since the last time (g_Orientate), then they are
+    -- forgotten, and then the scripts have their turn
+    local to = (W.wish[2] and 45 or 0) - (W.wish[1] and 45 or 0)
+    to = math.max(-W.wall, math.min(W.wall, to * W.lean_coef))
+    W.lean = W.lean < to and math.min(to, W.lean + 90 * W.dt / 1000) or math.max(to, W.lean - 90 * W.dt / 1000)
+    W.wish = {}
     if not W.started then
         W.started = true
         send("actor_on_first_update")
@@ -130,11 +140,15 @@ function W.frame()
     W.camera()
     if W.dead then return end
     local t = W.look()
-    t.t, t.aimpos, t.aim_yaw = W.now, W.aimpos, W.yaw
+    t.t, t.aimpos, t.aim_yaw, t.lean = W.now, W.aimpos, W.yaw, W.lean
     W.trace[#W.trace + 1] = t
 end
 
 function W.press(dik) send("on_key_press", dik) end
+function W.finger(dik, down)
+    W.held[dik] = down or nil
+    if down then W.press(dik) else send("on_key_release", dik) end
+end
 function W.open_menu(yes)
     W.main_menu = yes
     send(yes and "main_menu_on_init" or "main_menu_on_quit")
@@ -177,7 +191,16 @@ end
 local function find(id)
     for _, e in ipairs(W.effectors) do if e.id == id then return e end end
 end
+key_bindings = { kL_LOOKOUT = 1, kR_LOOKOUT = 2 }
+function bind_to_dik(action) return ({ 16, 18 })[action] end                    -- Q and E
+function key_state(dik) return W.held[dik] and 1 or 0 end                       -- a finger, not a script
 level = {
+    hold_action = function(dik)                             -- CLevel::IR_OnKeyboardHold: the scripts hear of it too
+        assert(dik == 16 or dik == 18, "a key that leans nobody")
+        send("on_key_hold", dik)
+        W.wish[dik == 16 and 1 or 2] = true
+    end,
+    actor_moving_state = function() return W.moving + (W.lean < 0 and 8192 or W.lean > 0 and 16384 or 0) end,
     -- level_script.cpp:893. A power of 0 isn't set, so it stays 1.
     add_cam_effector = function(file, id, cyclic, callback, fov, hud, power)
         local turn = W.files[file]
@@ -211,8 +234,9 @@ function system_ini()
     }
 end
 function device()
-    local d = W.view and W.view.d or base().d
-    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, fov = W.fov }
+    local v = W.view or base()
+    local d, n = v.d, v.n
+    return { cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov }
 end
 axr_main = { weapon_is_zoomed = false }
 actor_menu = {
@@ -224,6 +248,8 @@ actor_menu = {
 }
 game = { translate_string = function(id) return W.strings[id] or id end }
 db = { actor = {
+    get_actor_lookout_coef = function() return W.lean_coef end,
+    set_actor_lookout_coef = function(_, to) assert(to == to and to >= 0 and to <= 1, "coef " .. tostring(to)) W.lean_coef = to end,
     alive = function() return not W.dead end,
     is_talking = function() return W.talking end,
     get_attached_vehicle = function() return W.vehicle and {} or nil end,

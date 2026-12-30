@@ -25,17 +25,18 @@ MUTANTS = {
     "flung when the face is found again": (CORE, "local FASTEST = 600", "local FASTEST = 1e9"),
     "a glance ends where it began": (CORE, "local GLANCE_END = 0.6", "local GLANCE_END = 1"),
     "others can't stop it": (CORE, 'if next(holds) ~= nil then return "asked by " .. tostring(next(holds)) end', ""),
-    "stays on after death": (CORE, 'guarded(function() head_look_camera.remove() end))', "guarded(function() end))"),
+    "stays on after death": (CORE, 'guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor) end))', "guarded(function() end))"),
     "a missing file ends the game": (CORE, "    if not ok then error(", "    if false then error("),
     "an error comes back every frame": (CORE, "local function fail(err)\n    off = true", "local function fail(err)"),
     "the last level's turns": (CORE, "    head_look_camera.forget()\n", ""),
     "the gun's own field of view ignored": (CAMERA, "gun.own and gun.own ~= 0 and gun.own or get_console_cmd", "get_console_cmd"),
-    "the gun jumps to the gaze": (CORE, "min(1, dt / AIM_EASE / (1 - raised))", "1"),
+    "the gun jumps to the gaze": (CORE, "min(1, raised + dt / swing)", "1"),
+    "the gun starts and stops with a jerk": (CORE, "(head_look_math.smoothstep(next_raised) - gone) / (1 - gone)", "(next_raised - raised) / (1 - raised)"),
+    "a long way as fast as a short one": (CORE, "local SWING, SWING_MORE = 0.15, 0.003", "local SWING, SWING_MORE = 0.15, 0"),
     "the gun comes the wrong way": (CAMERA, "at.x + rad(yaw)", "at.x - rad(yaw)"),
     "up is down for the gun": (CAMERA, "at.y - rad(pitch)", "at.y + rad(pitch)"),
-    "a frame late with the aim's height": (CAMERA, "    carried = pitch\n", ""),
-    "the aim goes over the top": (CAMERA, "pitch = reachable(pitch, aim_up())", ""),
-    "the head steers the raised gun": (CORE, "raised = part == 1 and 1 or raised + dt / AIM_EASE", "raised = 0"),
+    "the aim goes over the top": (CAMERA, "pitch = reachable(pitch, aim_up(actor))", ""),
+    "the head steers the raised gun": (CORE, "            raised = next_raised\n", "            raised = 0\n"),
     "the view turns away when the sights go down": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = 0"),
     "used up for good": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = v"),
     "behind a menu too": (CORE, "carry(actor, yaw * w, pitch * w)", "carry(actor, yaw, pitch)"),
@@ -181,7 +182,17 @@ def sights_go_to_the_gaze():
         near("and its height", g.look.gun_pitch, was["view_pitch"], 0.05)
         f = g.frames(since - 1)
         step = max(abs(b["gun_yaw"] - a["gun_yaw"]) for a, b in zip(f, f[1:]))
-        check("the gun swings there, it doesn't jump", step < 0.2 * abs(was["view_yaw"]) + 0.2, step)
+        check("the gun swings there, it doesn't jump", step < 0.14 * abs(was["view_yaw"]) + 0.2, step)
+    # like an arm: gently off, gently in, and longer for a longer way
+    took = []
+    for head in (5, 25):
+        g = Game().head(head).run(1500)
+        since = len(g.w.trace)
+        g.set(zoom=True).run(600)
+        steps = [b["aim_yaw"] - a["aim_yaw"] for a, b in zip(g.frames(since - 1), g.frames(since)) if b["aim_yaw"] - a["aim_yaw"] > 1e-6]
+        took.append(len(steps) * 16)
+        check("gently", steps[0] < 0.4 * max(steps) and steps[-1] < 0.4 * max(steps), steps)
+    check("in its time", 140 < took[0] < 200 and 270 < took[1] < 340, took)
     # with the sights up the head no longer turns anything
     g = Game().head(20).run(1500).set(zoom=True).run(400)
     there = g.w.yaw

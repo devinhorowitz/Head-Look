@@ -87,6 +87,27 @@
 	<string id="ui_mcm_head_look_aim_strength_desc">
 		<text>Какая часть поворота остаётся, пока вы целитесь через прицел. При 0 обзор возвращается к прицелу.</text>
 	</string>
+	<string id="ui_mcm_head_look_leaning_heading">
+		<text>Наклон</text>
+	</string>
+	<string id="ui_mcm_head_look_lean">
+		<text>Наклонять голову, чтобы выглянуть</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_desc">
+		<text>Персонаж наклоняется туда же, куда ваша голова, как по клавишам, и тем сильнее, чем больше наклон. Нажатая клавиша важнее. Не во время бега.</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_start">
+		<text>Наклон начинается с (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_start_desc">
+		<text>Меньшие наклоны головы ничего не делают. Увеличьте, если персонаж наклоняется сам собой.</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_full">
+		<text>Полный наклон при (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_full_desc">
+		<text>При таком наклоне головы персонаж наклоняется так же сильно, как по клавише.</text>
+	</string>
 	<string id="ui_mcm_head_look_own_heading">
 		<text>Своё поведение</text>
 	</string>

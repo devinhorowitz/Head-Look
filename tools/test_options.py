@@ -47,7 +47,7 @@ def rows_and_defaults():
     check("every feel is on the list", listed == {"auto", "own", *core.FEELS.keys()}, listed)
     ranges = {r["id"]: (r["min"], r["max"]) for r in rows if r["type"] == "track"}
     for name, feel in core.FEELS.items():
-        check(name + " says everything", set(feel.keys()) == set(ranges) - {"aim_strength"}, set(feel.keys()) ^ set(ranges))
+        check(name + " says everything", set(feel.keys()) == set(ranges) - {"aim_strength", "lean_start", "lean_full"}, set(feel.keys()) ^ set(ranges))
         for k, v in feel.items():
             check("%s: %s is one the slider has" % (name, k), ranges[k][0] <= v <= ranges[k][1], v)
 

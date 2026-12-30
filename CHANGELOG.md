@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Tilt your head to lean**, as with Q and E and as far as you tilt. It begins at 12 degrees and is a full lean at 28;
+  both can be set. A lean key always counts more, and Hall Effect Keys works beside it. An option.
+- **A lean no longer moves the turned view.** With the head turned, leaning used to take the view up or down by as much as
+  11 degrees.
+- **The gun swings to your gaze like an arm:** gently off, gently in, and longer for a longer way.
 - **The gun comes to your gaze.** Raise the sights while looking aside, and the gun turns to what you look at while the
   view stays where it is. It used to be the other way around: the view was pulled back to the gun. An option.
 - **Look around with the gun tilted.** With the second sights up, the gun held at an angle or a laser, the view goes on

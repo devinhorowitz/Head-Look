@@ -19,6 +19,8 @@ local function lines(name, rate, pose, center, view, w, why, seen, sights)
         turn = turn .. string.format(", aim %s, gun x%.2f, shots %s", angle(seen.up, "D", "U"), seen.ratio,
             head_look_camera.is_borrowed() and "at the gun (borrowed)" or "as set in the game")
     end
+    local lean = head_look_lean.leaning()
+    if lean ~= 0 then turn = turn .. string.format(", leaning %s%.0f%%", lean < 0 and "L" or "R", math.abs(lean) * 100) end
     if sights then turn = turn .. ", aiming with " .. (SIGHTS[sights] or sights) end
     return head, turn
 end

@@ -1,0 +1,50 @@
+--[[
+    Head Look: tilt your head and the player leans, as with Q and E. head_look.script says when.
+
+    It is the game's own lean: the body leans, a wall stops it, and others see it. A script holds the key
+    down, frame by frame, and set_actor_lookout_coef sets how far that leans, so the lean follows the head.
+    That number is the game's for Q and E too, so it is given back whenever the head doesn't lean.
+
+    A key under a finger always wins. Hall Effect Keys sets the same number by how deep Q or E is pressed, and
+    takes what it finds at the press for the full lean. So it has to be back by then: let_go() at the press.
+]]
+
+local LEAST = 0.05              -- the smallest lean, as a share of the game's
+local END = 0.8                 -- a lean ends at this share of the tilt at which it began
+
+local full                      -- the game's own number, while it is borrowed
+local side = 0                  -- -1 while leaning to the left, 1 to the right
+local share = 0
+
+function let_go(actor)
+    if full then actor:set_actor_lookout_coef(full) end
+    full, side, share = nil, 0, 0
+end
+
+-- another level, another player: nothing to give back
+function forget() full, side, share = nil, 0, 0 end
+
+function is_lean_key(dik)
+    return dik == bind_to_dik(key_bindings.kL_LOOKOUT) or dik == bind_to_dik(key_bindings.kR_LOOKOUT)
+end
+
+function possible(actor)
+    return level.hold_action ~= nil and key_state ~= nil and actor.set_actor_lookout_coef ~= nil and not head_look_compat.leans_itself()
+end
+
+-- Once a frame. tilt: of the head, in degrees; from start on it leans, and at most all the way.
+function follow(actor, tilt, start, most)
+    local left, right = bind_to_dik(key_bindings.kL_LOOKOUT), bind_to_dik(key_bindings.kR_LOOKOUT)
+    local way, from = tilt < 0 and -1 or 1, start * END
+    local by = math.abs(tilt)
+    if by < (way == side and from or start) or key_state(left) == 1 or key_state(right) == 1 then return let_go(actor) end
+    if side ~= 0 and way ~= side then let_go(actor) end
+    side = way
+    level.hold_action(way < 0 and left or right)
+    full = full or actor:get_actor_lookout_coef()                       -- after the key: a mod that had it may give it back there
+    share = math.max(LEAST, math.min(1, (by - from) / math.max(1, most - from)))
+    actor:set_actor_lookout_coef(full * share)
+end
+
+-- how much of the game's lean, to the left below 0
+function leaning() return side * share end

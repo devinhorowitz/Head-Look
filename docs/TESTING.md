@@ -54,7 +54,10 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
       the view stays on the target.
 - [ ] The same with the second sights (`aiming with the gun tilted` in the readout): the view goes on following the head,
       and shots land where the gun points.
-- [ ] Hold Q, then E, while the head is turned: the gun stays on the aim. (docs/ROADMAP.md, 3, says why it may not.)
+- [ ] Hold Q, then E, while the head is turned: the gun stays on the aim, and the view doesn't go up or down.
+- [ ] Tilt your head left and right: the player leans that way, further the more you tilt, and a wall stops it. Sitting,
+      turning and looking down don't lean. Then Q and E lean as far as ever, lightly pressed ones less.
+- [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
 - [x] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`, because the game's

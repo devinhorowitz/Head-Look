@@ -22,9 +22,9 @@ from lua_jit import L  # noqa: E402
 ROOT = os.path.dirname(HERE)
 GAMEDATA = os.path.join(ROOT, "gamedata")
 NAMES = ("head_look", "head_look_camera", "head_look_compat", "head_look_demo", "head_look_display", "head_look_freetrack",
-         "head_look_math", "head_look_mcm")
+         "head_look_lean", "head_look_math", "head_look_mcm")
 SCRIPTS = {name: "scripts/%s.script" % name for name in NAMES}
-CORE, CAMERA, COMPAT, DEMO, DISPLAY, READER, MATH, OPTIONS = (SCRIPTS[n] for n in NAMES)
+CORE, CAMERA, COMPAT, DEMO, DISPLAY, READER, LEAN, MATH, OPTIONS = (SCRIPTS[n] for n in NAMES)
 TEXTS = {lang: "configs/text/%s/st_head_look.xml" % lang for lang in ("eng", "rus")}
 
 mutant = None                   # (file, text, replacement) while a broken copy is tested

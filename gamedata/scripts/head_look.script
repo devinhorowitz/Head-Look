@@ -29,6 +29,9 @@ DEFAULTS = {                    -- the options page takes them from here
     smooth = 40,                -- %
     gaze = true,                -- raising the sights brings the gun to where the player looks
     tilted = true,              -- the head looks on while the gun is held at an angle
+    lean = true,                -- tilting the head leans the player
+    lean_start = 12,            -- degrees of tilt at which that begins
+    lean_full = 28,             -- ... and at which it is the game's full lean
     aim_strength = 0,           -- % that is left while aiming down the sights
     shots = true,               -- shots follow the gun, not the view
     invert_yaw = false,
@@ -54,9 +57,11 @@ local EASE = 0.35               -- seconds for the view to come and go
 local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
 local FASTEST = 600             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
 local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
+local SWING, SWING_MORE = 0.15, 0.003   -- seconds for the gun to come to the gaze, and more for each degree it has to go
+local SPRINT = 4096             -- the bit of level.actor_moving_state() that says so
 local GLANCE_END = 0.6          -- a glance ends at this share of the angle at which it began
 
-local min, max, abs, floor = math.min, math.max, math.abs, math.floor
+local min, max, abs, floor, sqrt = math.min, math.max, math.abs, math.floor, math.sqrt
 
 local s                         -- the settings in use; nil while no player is in the game
 local off = false               -- after an error: the game's own view from then on
@@ -129,6 +134,7 @@ end
 
 local filters = { yaw = {}, pitch = {}, roll = {} }
 local view = { yaw = 0, pitch = 0, roll = 0 }
+local tilt = 0                  -- of the head, smoothed
 local last_time = nil
 local weight, aim = 0, 1        -- how much of the turn there is: with everything else, and with the sights up
 local glancing = false
@@ -142,6 +148,7 @@ end
 
 local function shaped(dt)
     local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
+    tilt = roll
     local step, share = FASTEST * dt, head_look_math.easing(yaw, pitch, s.soft_center)
     view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most), step)
     view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch * share, s.pitch_strength, s.pitch_most), step)
@@ -158,18 +165,24 @@ end
 -- turn is used up. It stays so when the sights go down, until the head comes back, or the view would turn
 -- away from the target by itself.
 local used = { yaw = 0, pitch = 0 }
-local raised = 0                -- from 0 to 1: how far the gun has come
+local raised = 0                -- from 0 to 1: how much of the swing's time is over
+local swing = SWING             -- how long this one takes
 local shown = 0                 -- and how much of that there is
 local out = { yaw = 0, pitch = 0, roll = 0 }    -- the turn that is left for the view
 
 local function bring_gun(actor, aiming, dt, w)
     local share = 1 - s.aim_strength
     if aiming and raised < 1 then
-        local part = min(1, dt / AIM_EASE / (1 - raised))
-        local yaw, pitch = (view.yaw * share - used.yaw) * part, (view.pitch * share - used.pitch) * part
+        local far_yaw, far_pitch = view.yaw * share - used.yaw, view.pitch * share - used.pitch
+        if raised == 0 then swing = SWING + SWING_MORE * sqrt(far_yaw * far_yaw + far_pitch * far_pitch) end
+        -- like an arm: gently off, gently in. part: this frame's, of what is still to go
+        local next_raised = min(1, raised + dt / swing)
+        local gone = head_look_math.smoothstep(raised)
+        local part = next_raised == 1 and 1 or (head_look_math.smoothstep(next_raised) - gone) / (1 - gone)
+        local yaw, pitch = far_yaw * part, far_pitch * part
         if w == 0 or abs(yaw) + abs(pitch) < UNSEEN * part or head_look_camera.carry(actor, yaw * w, pitch * w) then
             used.yaw, used.pitch = used.yaw + yaw, used.pitch + pitch
-            raised = part == 1 and 1 or raised + dt / AIM_EASE
+            raised = next_raised
         end
     elseif aiming then
         used.yaw, used.pitch = view.yaw * share, view.pitch * share     -- the head turns nothing now
@@ -196,6 +209,11 @@ local function on_update()
     local there = s.on and read(now)
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
     if there and seen_at == now then shaped(dt) end
+    if s.lean and not why and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
+        head_look_lean.follow(actor, tilt, s.lean_start, s.lean_full)
+    else
+        head_look_lean.let_go(actor)
+    end
     weight = head_look_math.toward(weight, not why and glancing and 1 or 0, dt / EASE)
     local sights = axr_main.weapon_is_zoomed and head_look_compat.sights(actor)
     local aiming = sights and not (sights == 1 and s.tilted)
@@ -229,6 +247,7 @@ local function say(id)
 end
 
 local function on_press(dik)
+    if head_look_lean.is_lean_key(dik) then head_look_lean.let_go(db.actor) end
     if dik == s.center_key then
         recenter()
         say("st_head_look_centered")
@@ -255,6 +274,7 @@ local function load_settings()
     if n.feel == "auto" then n.feels = head_look_compat.bodycam_mode() and "bodycam" or "follow" end
     for id, v in pairs(FEELS[n.feels] or {}) do n[id] = v end
     for id in pairs(PERCENT) do n[id] = n[id] / 100 end
+    n.lean = n.lean and head_look_lean.possible(db.actor)
     n.gaze = n.gaze and head_look_camera.can_carry(db.actor)
     if not n.gaze then used.yaw, used.pitch, raised = 0, 0, 0 end
     if n.center_key == -1 then n.center_key = nil end
@@ -273,6 +293,7 @@ local function fail(err)
     printf("![Head Look %s] switched off after an error: %s", VERSION, err)
     pcall(head_look_camera.remove)                                      -- which may be what fails
     pcall(head_look_camera.give_back)
+    pcall(head_look_lean.let_go, db.actor)
 end
 
 local function on_first_update()
@@ -297,6 +318,7 @@ local function on_leave()
     next_search, seen_at = 0, -1e9
     for _, f in pairs(filters) do head_look_math.forget(f) end
     head_look_camera.forget()
+    head_look_lean.forget()
 end
 
 -- an error here must not reach the game, or the other mods' scripts
@@ -316,6 +338,6 @@ function on_game_start()
     RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
     RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
-    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() end))
+    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() head_look_lean.let_go(db.actor) end))
     RegisterScriptCallback("actor_on_net_destroy", guarded(on_leave))
 end

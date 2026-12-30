@@ -87,6 +87,27 @@
 	<string id="ui_mcm_head_look_aim_strength_desc">
 		<text>How much of the turn is left while you aim down the sights. At 0 the view goes back to the sights.</text>
 	</string>
+	<string id="ui_mcm_head_look_leaning_heading">
+		<text>Leaning</text>
+	</string>
+	<string id="ui_mcm_head_look_lean">
+		<text>Tilt your head to lean</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_desc">
+		<text>The player leans the way your head tilts, as with the keys, and further the more you tilt. A key you press always counts more. Not while sprinting.</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_start">
+		<text>A lean begins at (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_start_desc">
+		<text>Smaller tilts of your head do nothing. Raise it if you lean without meaning to.</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_full">
+		<text>A full lean at (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_lean_full_desc">
+		<text>Tilted this far, the player leans as far as with the key.</text>
+	</string>
 	<string id="ui_mcm_head_look_own_heading">
 		<text>My own feel</text>
 	</string>

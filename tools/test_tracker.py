@@ -41,7 +41,7 @@ def directions():
             check("%s %d" % (axis, way), g.look[look] * way > 5, g.look[look])
             g = Game(options={"invert_" + axis: True}).head(**{axis: 15 * way}).run(1500)
             check("%s %d, swapped" % (axis, way), g.look[look] * way < -5, g.look[look])
-    g = Game(options={"feel": "bodycam"}).head(roll=20).run(1500)
+    g = Game(options={"feel": "bodycam", "lean": False}).head(roll=20).run(1500)
     near("a tilt to the right", g.look.tilt, 5)
 
 
