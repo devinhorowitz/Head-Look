@@ -63,6 +63,7 @@ local FASTEST = 600             -- degrees a second: a tracker that finds the fa
 local GAP_MS, AFTER_GAP = 250, 0.02     -- after a gap this long (the game's menu, a stutter) time goes on with a step of so many seconds
 local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
 local SWING, SWING_MORE = 0.15, 0.003   -- seconds for the gun to come to the gaze, and more for each degree it has to go
+local LEFTOVER = 120            -- degrees a second
 local SPRINT = 4096             -- the bit of level.actor_moving_state() that says so
 local GLANCE_END = 0.6          -- a glance ends at this share of the angle at which it began
 
@@ -181,6 +182,7 @@ end
 -- turn is used up. It stays so when the sights go down, until the head comes back, or the view would turn
 -- away from the target by itself.
 local used = { yaw = 0, pitch = 0 }
+local viewed = { yaw = 0, pitch = 0 }   -- the view's turn a frame ago
 local raised = 0                -- from 0 to 1: how much of the swing's time is over
 local swing = SWING             -- how long this one takes
 local shown = 0                 -- and how much of that there is
@@ -205,9 +207,12 @@ local function bring_gun(actor, aiming, dt, w)
     else
         raised = 0
         for axis, v in pairs(used) do
-            used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))
+            -- it goes along with the head; what a swing that was broken off has left over goes more gently
+            local goal = max(min(view[axis], 0), min(max(view[axis], 0), v))
+            used[axis] = head_look_math.toward(v, goal, abs(view[axis] - viewed[axis]) + LEFTOVER * dt)
         end
     end
+    viewed.yaw, viewed.pitch = view.yaw, view.pitch
 end
 
 local function measure(now)

@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pretend_game import CAMERA, COMPAT, CORE, MATH, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "a broken off swing snaps": (CORE, "abs(view[axis] - viewed[axis]) + LEFTOVER * dt", "1000"),
     "the engine's short top is taken as it is": (MATH, "sqrt(top.x * top.x + top.y * top.y + top.z * top.z)", "1"),
     "an older engine's lean is ignored": (CAMERA, "lean = (leaning or math.abs(lean) >= 0.003) and max(-0.3, min(0.3, tilt)) or 0", "lean = 0"),
     "a jump after the menu": (CORE, "gap > GAP_MS and AFTER_GAP or ", ""),
@@ -41,8 +42,8 @@ MUTANTS = {
     "up is down for the gun": (CAMERA, "at.y - rad(pitch)", "at.y + rad(pitch)"),
     "the aim goes over the top": (CAMERA, "pitch = reachable(pitch, aim_up(actor))", ""),
     "the head steers the raised gun": (CORE, "            raised = next_raised\n", "            raised = 0\n"),
-    "the view turns away when the sights go down": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = 0"),
-    "used up for good": (CORE, "used[axis] = max(min(view[axis], 0), min(max(view[axis], 0), v))", "used[axis] = v"),
+    "the view turns away when the sights go down": (CORE, "local goal = max(min(view[axis], 0), min(max(view[axis], 0), v))", "local goal = 0"),
+    "used up for good": (CORE, "local goal = max(min(view[axis], 0), min(max(view[axis], 0), v))", "local goal = v"),
     "behind a menu too": (CORE, "carry(actor, yaw * w, pitch * w)", "carry(actor, yaw, pitch)"),
     "tilted is like the sights": (CORE, "not (sights == 1 and s.tilted)", "true"),
     "any second sights are tilted": (CORE, "sights == 1 and s.tilted", "sights ~= 0 and s.tilted"),
@@ -316,6 +317,18 @@ def levels():
     check("no error", "!" not in g.log, g.log)
 
 
+def sights_up_and_down():
+    """The sights come up and go down again before the gun is there, while the head comes back: no snap."""
+    for side in (-1, 1):
+        g = Game().head(30 * side).run(1500).set(zoom=True).run(1000).set(zoom=False).run(300)
+        since = len(g.w.trace)
+        g.head().set(zoom=True).run(120).set(zoom=False).run(800)
+        steps = [r["view_yaw"] - r["aim_yaw"] for r in g.frames(since)]
+        check("it was turned the other way", max(abs(s) for s in steps) > 15, max(abs(s) for s in steps))
+        check("and eases back", max(abs(b - a) for a, b in zip(steps[7:], steps[8:])) < 5, max(abs(b - a) for a, b in zip(steps[7:], steps[8:])))
+        near("all the way", steps[-1], 0, 0.1)
+
+
 def older_engine():
     """One that doesn't tell where the player aims: it is worked back from the view, leaning and zoomed in too."""
     g = Game(setup="db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil").set(pitch=25).head(45, 20).run(1500)
@@ -378,4 +391,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
+run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
