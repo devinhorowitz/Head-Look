@@ -239,4 +239,20 @@ def beside_the_keys():
         near("and nothing is left behind", g.w.lean_coef, 1, 0)
 
 
-run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, not_always, beside_the_keys], MUTANTS)
+def keys_before_the_update():
+    """The same with the engine's rarer order (mt_schedulerRT 1), where the keys come before the player's update."""
+    play, made = Game.__init__, []
+
+    def keys_first(self, *a, **k):
+        k["setup"] = "W.keys_first = true " + (k.get("setup") or "")
+        made.append(play(self, *a, **k))
+    Game.__init__ = keys_first
+    try:
+        for test in (by_the_head, ends_gently, second_keys, for_the_other_mod, not_while_running, beside_the_keys):
+            test()
+    finally:
+        Game.__init__ = play
+    check("the games were played so", len(made) > 10)
+
+
+run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, not_always, beside_the_keys, keys_before_the_update], MUTANTS)

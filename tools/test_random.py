@@ -38,6 +38,7 @@ class Player:
         engine = ENGINES[seed % len(ENGINES)]
         self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
         self.w = self.g.w
+        self.w.keys_first = seed // len(ENGINES) % 2 == 1   # both orders of the keys and the update
         self.g.do("""
             W.make_torch()
             for k, v in pairs({ light_section = "lamp" }) do W.ini["device_torch." .. k] = v end
@@ -135,7 +136,7 @@ class Player:
         self.w.leave()
         self.w.lean = 0
         self.w.lean_coef = 1
-        self.w.shines = self.w.lit                          # another lamp to the engine, spawned as it was saved
+        self.w.shines = self.w.lit                          # to the engine another lamp, switched as it was saved
         self.kept = None
 
     def lamp(self):

@@ -129,12 +129,15 @@ local function send(name, ...)
 end
 W.send = send
 
+-- The engine updates the player first and hands on the keys that are down after that, at the same time_global()
+-- (CGamePersistent is in seqFrame before CInput). With mt_schedulerRT 1 it is the other way around: keys_first.
+local function hold_keys() for dik in pairs(W.held) do level.hold_action(dik) end end
 function W.frame()
     W.now = W.now + W.dt
     if W.main_menu then return end                          -- the game stands still behind its menu
     axr_main.weapon_is_zoomed = W.zoom
     if W.tracker then W.tracker(W.now) end
-    for dik in pairs(W.held) do level.hold_action(dik) end
+    if W.keys_first then hold_keys() end
     -- CActor::shedule_Update: the body goes by the state there was (g_Orientate), and only then do the keys held since
     -- the last time make the next one (g_cl_ValidateMState), so a lean lasts a step longer than its key. Then they
     -- are forgotten, and then the scripts have their turn
@@ -152,6 +155,7 @@ function W.frame()
         send("actor_on_first_update")
     end
     if not W.dead then send("actor_on_update") end
+    if not W.keys_first then hold_keys() end
     W.camera()
     W.update_torch()
     if W.dead then return end
@@ -367,7 +371,8 @@ db = { actor = {
 
 -- The headlamp, by Torch.cpp. on: what the game goes by (torch_enabled); shines: whether its light is there (lightRenderState)
 W.shines, W.lit, W.anim, W.lights = false, false, { "empty", false, 0, 0 }, {}
-function W.make_torch(section)
+function W.make_torch(section)                              -- each has a light of its own, and is off when it is put on
+    W.lit, W.shines, W.anim = false, false, { "empty", false, 0, 0 }
     W.torch = {
         section = function() return section or "device_torch" end,
         id = function() return W.torch_id or 77 end,
