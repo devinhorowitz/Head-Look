@@ -9,7 +9,7 @@ W = {
     yaw = 0, pitch = 0,                                     -- where the mouse has the player aim, in degrees
     fov = 75, hud_fov = 0.45, zoom = false, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
-    aimpos = false, files = {}, bob = 0, engine = "monolith", lag = 0,
+    aimpos = false, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
     effectors = {}, waiting = {}, trace = {}, memory = nil, no_kernel = false,
 }
 
@@ -167,6 +167,7 @@ function exec_console_cmd(cmd)
     assert(to == "on" or to == "off", cmd)
     W.aimpos = to == "on"
     W.commands[#W.commands + 1] = cmd
+    W.send("on_console_execute", "g_aimpos", to)            -- _g.script tells every script, the one that asked too
 end
 local function find(id)
     for _, e in ipairs(W.effectors) do if e.id == id then return e end end
@@ -210,7 +211,10 @@ function device()
 end
 axr_main = { weapon_is_zoomed = false }
 actor_menu = {
-    set_msg = function(kind, text, seconds) assert(kind == 1 and type(text) == "string" and seconds > 0) W.says[#W.says + 1] = text end,
+    set_msg = function(kind, text, seconds) assert(kind == 1 and type(text) == "string" and seconds > 0)
+        -- its field has no complex_mode, so CUILines shows a line break as it is written (seen in GAMMA, 2026-12-29)
+        assert(not text:find("\\n", 1, true) and not text:find("\n", 1, true), "a line break in a message")
+        W.says[#W.says + 1] = text end,
     is_hud_free = function() return not W.menu end,
 }
 game = { translate_string = function(id) return W.strings[id] or id end }
@@ -218,7 +222,12 @@ db = { actor = {
     alive = function() return not W.dead end,
     is_talking = function() return W.talking end,
     get_attached_vehicle = function() return W.vehicle and {} or nil end,
-    active_item = function() return W.item and { section = function() return W.item end } or nil end,
+    active_item = function() return W.item and {
+        section = function() return W.item end,
+        is_weapon = function() return true end,
+        weapon_is_grenadelauncher = function() return W.launcher ~= false end,          -- one is attached
+        cast_WeaponMagazinedWGrenade = function() return { GetGrenadeLauncherMode = function() return W.launcher == "up" end } end,
+    } or nil end,
     active_detector = function() return nil end,
 } }
 

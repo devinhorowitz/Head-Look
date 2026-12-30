@@ -21,6 +21,7 @@ MUTANTS = {
     "the sliders count for every feel": (CORE, "    for id, v in pairs(FEELS[n.feels] or {}) do n[id] = v end\n", ""),
     "off is on": (CORE, 'local why = not s.on and "off" or not there and "no pose" or why_not(actor)', 'local why = why_not(actor)'),
     "on screen all the time": (CORE, "if s.show then head", "if true then head"),
+    "a line break in the readout": (DISPLAY, 'head .. " | " .. turn, 0.3', 'head .. "\\\\n" .. turn, 0.3'),
     "in the log every frame": (DISPLAY, "if second then", "if true then"),
 }
 
@@ -94,13 +95,13 @@ def on_screen():
     g = Game().head(20).run(3000)
     check("nothing unless asked for", len(g.w.says) == 0 and "changes a second" not in g.log)
     g = Game(options={"show": True}).head(20, -10).run(3000)
-    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0\\nview R28 D6 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
+    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R28 D6 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
     check("the values", re.fullmatch(want, g.w.says[len(g.w.says)]), g.w.says[len(g.w.says)])
     check("once a second in the log", 3 <= g.log.count("changes a second") <= 4, g.log.count("changes a second"))
     g = Game(options={"show": True}, tracker=False).run(1000)
-    check("why nothing moves", g.w.says[len(g.w.says)] == "Head Look: no tracker\\nno pose", g.w.says[len(g.w.says)])
+    check("why nothing moves", g.w.says[len(g.w.says)] == "Head Look: no tracker | no pose", g.w.says[len(g.w.says)])
     g = Game(options={"show": True}).set(menu=True).run(1000)
-    check("or what holds it", g.w.says[len(g.w.says)].endswith("\\nmenu"), g.w.says[len(g.w.says)])
+    check("or what holds it", g.w.says[len(g.w.says)].endswith(" | menu"), g.w.says[len(g.w.says)])
 
 
 def any_setting():

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The values on screen** no longer have a `\n` in the middle.
+- **Grenade launchers and 3DSS for GAMMA:** while a launcher under the gun is in use, `g_aimpos` is left alone, and a value
+  that another mod sets is never undone. Tested outside the game only.
 - **Documentation only:** the reader has now passed its test on a real Windows 11, and Testing says what to expect when
   `g_aimpos` is already on and with other fields of view.
 

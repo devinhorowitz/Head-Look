@@ -3,13 +3,16 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, CORE, Game, check, near, run  # noqa: E402
+from pretend_game import CAMERA, COMPAT, CORE, Game, check, near, run  # noqa: E402
 
 MUTANTS = {
     "the turns stay in the camera": (CAMERA, "if idle > 60 or not on then return remove() end", ""),
     "the shots follow the view": (CORE, "view.roll * w, s.shots)", "view.roll * w, false)"),
     "the setting isn't given back": (CAMERA, 'exec_console_cmd("g_aimpos " .. (yes and "on" or "off"))', 'if yes then exec_console_cmd("g_aimpos on") end'),
     "takes the player's own setting away": (CAMERA, 'if yes and get_console_cmd(1, "g_aimpos") then return end', ""),
+    "doesn't notice who else sets it": (CORE, 'RegisterScriptCallback("on_console_execute"', 'local _ = ("on_console_execute"'),
+    "its own command counts as another's": (CAMERA, 'if not ours and name == "g_aimpos"', 'if name == "g_aimpos"'),
+    "borrows under a grenade launcher": (COMPAT, "return known and up or false", "return false"),
     "the menu saves the borrowed setting": (CORE, 'guarded(function() head_look_camera.give_back() end))', "guarded(function() end))"),
     "the view stays while aiming": (CORE, "axr_main.weapon_is_zoomed and s.aim_strength or 1", "1"),
     "a menu doesn't matter": (CORE, 'if not actor_menu.is_hud_free() then return "menu" end', ""),
@@ -95,6 +98,33 @@ def borrows_the_setting():
     g = Game().head(20).run(800)
     g.w.die()
     check("back on death", not g.aimpos and g.w.look().turns == 0)
+
+
+# What 3DSS for GAMMA's ubgl_no_3db.script does: g_aimpos off while a grenade launcher is up, back to the
+# player's value after it, and that value again whenever the main menu opens.
+SCOPES = """
+    scopes = { own = "%s" }
+    function scopes.up() W.launcher = "up" exec_console_cmd("g_aimpos off") end
+    function scopes.down() W.launcher = "down" exec_console_cmd("g_aimpos " .. scopes.own) end
+"""
+
+
+def beside_the_scope_mod():
+    """Another mod sets g_aimpos too. Its word counts, and the player's own setting survives both."""
+    for own in ("on", "off"):
+        g = Game(setup=SCOPES % own + "W.aimpos = %s W.launcher = 'down'" % str(own == "on").lower()).head(20).run(800)
+        check("the shots follow the gun", g.aimpos)
+        g.do("scopes.up()").run(300)
+        check("not under a grenade launcher", not g.aimpos, own)
+        g.do("scopes.down()").run(300)
+        check("again after it", g.aimpos, own)
+        g.head(0).run(1500)
+        check("and the player's own is back", g.aimpos == (own == "on"), own)
+    # it gives the player's "on" back a moment after the launcher is down, or while it is borrowed
+    g = Game(setup=SCOPES % "on" + "W.launcher = 'down'").head(20).run(800)
+    g.do("exec_console_cmd('g_aimpos on')").run(300).head(0).run(1500)
+    check("an on from someone else stays", g.aimpos)
+    check("no error", "!" not in g.log, g.log)
 
 
 def goes_back():
@@ -209,4 +239,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, leaves_nothing, borrows_the_setting, goes_back, for_others, glances, limits, any_gun, keys, levels, errors, demo], MUTANTS)
+run([follows, smooth, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, for_others, glances, limits, any_gun, keys, levels, errors, demo], MUTANTS)

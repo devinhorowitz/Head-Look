@@ -39,6 +39,18 @@ function aim_up()
     return ok and up and math.deg(math.asin(math.max(-1, math.min(1, up)))) or nil
 end
 
+-- Is a grenade launcher under the gun in use? It is aimed by the view, and 3DSS for GAMMA (ubgl_no_3db.script)
+-- turns g_aimpos off for it, so the shots are left alone then.
+function launcher_up(actor)
+    local known, up = pcall(function()
+        local item = actor:active_item()
+        if not (item and item:is_weapon() and item:weapon_is_grenadelauncher()) then return false end
+        local gun = item:cast_WeaponMagazinedWGrenade()
+        return gun and gun:GetGrenadeLauncherMode() or false
+    end)
+    return known and up or false
+end
+
 -- Which add-ons with a bodycam look are there. Head Look needs nothing from them: it is for the log.
 function addons()
     local found = {}

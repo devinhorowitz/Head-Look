@@ -273,6 +273,7 @@ function on_game_start()
     RegisterScriptCallback("actor_on_update", guarded(on_update, true))
     RegisterScriptCallback("on_key_press", guarded(on_press, true))
     RegisterScriptCallback("on_option_change", guarded(on_options, true))
+    RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
     RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
     RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_camera.remove() end))

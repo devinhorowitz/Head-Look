@@ -7,7 +7,7 @@ local function angle(v, minus, plus)
     return string.format("%s%.0f", v < -0.5 and minus or v > 0.5 and plus or "", math.abs(v))
 end
 
--- the readout as two lines: what comes in, and what the view does with it
+-- the readout's two halves: what comes in, and what the view does with it
 local function lines(name, rate, pose, center, view, w, why, seen)
     local head = name and string.format("%s, %d changes a second, head %s %s %s", name, rate, angle(pose.yaw - center.yaw, "L", "R"),
         angle(pose.pitch - center.pitch, "D", "U"), angle(pose.roll - center.roll, "l", "r")) or "no tracker"
@@ -23,6 +23,7 @@ end
 -- second: true once a second, when the log gets the same
 function show(name, rate, pose, center, view, w, why, seen, second)
     local head, turn = lines(name, rate, pose, center, view, w, why, seen)
-    actor_menu.set_msg(1, "Head Look: " .. head .. "\\n" .. turn, 0.3)
+    -- on one line: the game's message field shows a line break as it is written
+    actor_menu.set_msg(1, "Head Look: " .. head .. " | " .. turn, 0.3)
     if second then printf("[Head Look] %s; %s; weight %s", head, turn, string.format("%.2f", w)) end
 end

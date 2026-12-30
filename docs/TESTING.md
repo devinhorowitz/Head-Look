@@ -14,10 +14,9 @@ Before the first run, write down what `g_aimpos` is: type it in the console, or 
 
 ## Reading the values
 
-Turn on **Show the values on screen**. Two lines:
+Turn on **Show the values on screen**. One line, in two halves:
 
-    Head Look: OpenTrack, 33 changes a second, head R12 U3 0
-    view R16 0 0, aim D4, gun x2.27, shots at the gun (borrowed)
+    Head Look: OpenTrack, 33 changes a second, head R12 U3 0 | view R16 0 0, aim D4, gun x2.27, shots at the gun (borrowed)
 
 | Part | Meaning |
 |---|---|
@@ -46,22 +45,30 @@ The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines
 Turn on **Pretend head** and the values. It looks right, left, up and down in a round of 15 seconds.
 
 - [ ] **The view turns the way the readout says**, right for R and up for U.
-- [ ] The gun stays on the same point of the world. Aim at a post or a door handle and watch the muzzle.
-- [ ] `aim` stays the same while only the head moves.
+- [x] The gun stays on the same point of the world. Aim at a post or a door handle and watch the muzzle.
+- [x] `aim` stays the same while only the head moves.
+      Devin, 2026-12-29: the view turns and the gun stays. In the log over 67 seconds, `view` reached R38 and L38 as
+      worked out beforehand, `aim` held at U3 to U4 through several rounds, `gun x1.65`, no errors.
 - [ ] The mouse still turns you as always, and W walks where the gun points.
 - [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
-- [ ] It moves evenly, without steps. If it steps, note the frame rate.
-- [ ] Two lines in the readout, not one with `\n` in it.
+- [x] It moves evenly, without steps. If it steps, note the frame rate.
+- [ ] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`. The game's message field
+      can't break a line. Fixed, not seen again yet.)
 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
 ## 3. The shots
 
 If your own `g_aimpos` is on, the borrowing is never tried. So go through this step twice: with it on, then with
-`g_aimpos off` typed in the console. Put your own setting back at the end.
+`g_aimpos off` typed in the console. Put your own setting back at the end. With 3DSS for GAMMA, **don't open the main menu in
+between**: `ubgl_no_3db.script` puts its saved `g_aimpos` back each time. While the head is turned, the console says `on`,
+because the mod has borrowed it.
 
 - [ ] From the hip, head turned: holes are where the gun points, not in the middle of the screen. Try a wall at
       5 and at 50 meters.
+      Devin, 2026-12-29, with `g_aimpos on`: at the gun. With it off, the log shows it borrowed while
+      the view was turned and given back each time; nobody has looked at the holes then.
+- [ ] A grenade launcher under the gun, head turned: `shots as set in the game`, and `g_aimpos` is what it was afterwards.
 - [ ] The crosshair while the head turns: where is it, and does it jump when the turn begins and ends?
 - [ ] Look ahead: `g_aimpos` is what it was. The same after opening the menu with the head turned, after dying,
       after loading a save and after quitting with the head turned.
@@ -70,7 +77,8 @@ If your own `g_aimpos` is on, the borrowing is never tried. So go through this s
 
 ## 4. Aiming down the sights
 
-- [ ] The view goes back to the sights before the shot matters. Iron sights, a red dot, a 3D scope.
+- [x] The view goes back to the sights before the shot matters. Iron sights, a red dot, a 3D scope.
+      Devin, 2026-12-29: quickly, with a scope or sights.
 - [ ] **Left while aiming** at 30: is a scope still usable?
 - [ ] Close to a wall, where the game changes the gun's field of view: does the gun drift?
 

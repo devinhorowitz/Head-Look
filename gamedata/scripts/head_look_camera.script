@@ -37,13 +37,21 @@ local last = { up = 0, right = 0, above = 0 }   -- the aim's height in radians a
 -- The game shoots at the middle of the screen, or along the barrel if the player turned on 3D ballistics
 -- (g_aimpos, a setting of the Modded Exes). With the head turned, the middle of the screen is where the
 -- player looks. So the setting is borrowed for as long as the head is turned, and only then.
-local borrowed = false
+local borrowed, ours = false, false  -- ours: the command on its way is this script's own
 
 function shots_follow_gun(yes)
     if yes == borrowed then return end
     if yes and get_console_cmd(1, "g_aimpos") then return end           -- it is the player's own
     borrowed = yes
+    ours = true
     exec_console_cmd("g_aimpos " .. (yes and "on" or "off"))
+    ours = false
+end
+
+-- Another script gave the console a command. If it set g_aimpos, that is no longer borrowed: 3DSS for GAMMA
+-- turns it off under a grenade launcher and puts the player's own value back after it.
+function on_command(name)
+    if not ours and name == "g_aimpos" then borrowed = false end
 end
 
 function give_back() shots_follow_gun(false) end
@@ -148,7 +156,7 @@ function turn(actor, yaw, pitch, roll, shots)
     local s = { head_look_math.strengths(rad(up), rad(yaw), rad(pitch), rad(roll), ratio) }
     for i, t in ipairs(TURNS) do set(t, s[i]) end
     last.up, last.right, last.above = rad(up), s[6], s[7]
-    shots_follow_gun(shots and fov ~= nil and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM)
+    shots_follow_gun(shots and fov ~= nil and not head_look_compat.launcher_up(actor) and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM)
     seen.up, seen.ratio, seen.yaw, seen.pitch, seen.roll = up, ratio, yaw, pitch, roll
     return seen
 end
