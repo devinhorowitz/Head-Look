@@ -116,7 +116,7 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 - **The game's free look** works as before. While you use it, your head doesn't turn the view.
 - **While your head is turned**, the mod turns on `g_aimpos`, one of the 3D Ballistics settings, so that shots
   follow the gun, and puts it back when you look ahead. If you play with it on, nothing changes. It is an option.
-- **Not tried in the game yet:** grenade launchers under the gun, the headlamp, and the bodycam mods and engines. The mod is made to get along
+- **Not tried in the game yet:** grenade launchers and lights on the gun, and the bodycam mods and engines. The mod is made to get along
   with them, but so far that is only tested outside the game.
 
 ## How it works

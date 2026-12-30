@@ -68,19 +68,23 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
       Devin, 2026-12-29: in a recording, on both sides.
 - [ ] Turn your head while the main menu is open, then close it: the view turns there quickly, without a jump. (0.2.1)
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
-- [ ] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips.
+- [x] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips. (2026-12-30)
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
 - [x] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`, because the game's
       message field can't break a line. Fixed.)
 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
-- [ ] **The arms.** With a rifle in hand, look left and down: no open end of a sleeve shows, and the view slows down gently. The
-      same with a pistol, and with another outfit. Empty hands: the view goes further, without a jerk as the gun comes out.
-- [ ] **The headlamp.** In the dark, with the headlamp on, turn your head: its light goes where you look, as bright and wide as
-      with the option off, and there is one beam, not two. Then, with a flashlight in the hand, and with a light or laser on the
-      gun: those stay with the gun, so you light two places. Switch the headlamp off and on, turn OpenTrack off and on, look
-      from outside, and load a save with the lamp on: never two beams, never none. In an emission it flickers as ever.
+- [x] **The arms.** With a gun in hand, look left and down: no open end of a sleeve shows, and the view slows down gently.
+      (2026-12-30: right, nothing unrendered to be seen. The video has a pistol.)
+- [ ] The same with a rifle and with another outfit. Empty hands: the view goes further, without a jerk as the gun comes out.
+- [x] **The headlamp.** In the dark, with the headlamp on, turn your head: its light goes where you look, and there is one beam,
+      not two. (2026-12-30: it does. In the video the beam stays in the middle of the view while the gun is off to either side,
+      and it doesn't flicker when the lamp's own light is hidden again.)
+- [ ] It is as bright and wide as with the option off.
+- [ ] With a flashlight in the hand, and with a light or laser on the gun: those stay with the gun, so you light two places.
+- [ ] Switch the headlamp off and on, turn OpenTrack off and on, look from outside, and load a save with the lamp on: never two
+      beams, never none. In an emission it flickers as ever.
 
 ## 3. The shots
 
