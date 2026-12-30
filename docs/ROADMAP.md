@@ -23,5 +23,5 @@ no library, no header, no sample, and nobody accepts its terms for Devin. Asking
 Making this repository public, publishing a release and telling other mods' authors are Devin's decisions too. By then:
 
 - the list in Testing is through, and the README says what it was tried with;
-- a picture or a short video: done, `docs/media` and one clip per movement with the release;
+- a picture or a short video: done, an uncut video with the release;
 - the name is settled. *Head Look* is the working name.

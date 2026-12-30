@@ -2,38 +2,39 @@
 
 Look around with your head and lean by tilting it, while the gun stays on your aim. For S.T.A.L.K.E.R. Anomaly and GAMMA.
 
-![Turning the head turns the view, and the gun stays](docs/media/look-around.webp)
-
 **Version 0.2.0.** Tried in GAMMA with a Tobii Eye Tracker 5 through OpenTrack. Other trackers haven't been tried yet, so
 please say how yours does.
+
+[![The demo video: leaning right around a post](docs/media/video.jpg)](https://github.com/devinhorowitz/Head-Look/releases/download/v0.2.0/head-look-0.2.0-demo.mp4)
+
+**[The demo video](https://github.com/devinhorowitz/Head-Look/releases/download/v0.2.0/head-look-0.2.0-demo.mp4)** is three minutes of play, uncut, with each feature named as it happens (193 MB).
+
+| Time | What you see |
+|---|---|
+| 0:05 | Lean left, then right, by tilting the head |
+| 0:58 | Look around while the gun keeps its aim |
+| 1:17 | Peek out of a doorway: a small tilt, then a bigger one |
+| 1:31 | Lean right while walking |
+| 1:49 | Lean left as far as the head tilts |
+| 2:22 | Aim where you look: the gun comes to the gaze |
+| 2:34 | Look left, right and up |
+| 2:57 | Look around with the gun tilted |
 
 ## What it does
 
 **Look around with your head**, also while you walk or shoot. The mouse still aims, and shots go where the gun points,
 not where you look.
 
-![Lifting the head looks up](docs/media/look-up.webp)
-
 **Aim where you look.** Raise the sights while you look aside, and the gun swings to what you're looking at.
-
-![The gun comes to where the player looks](docs/media/aim-where-you-look.webp)
 
 **Lean by tilting your head.** The further you tilt, the further you lean. Q and E work as before, and always win.
 
-![Tilting left leans left](docs/media/lean-left.webp)
-
-![Tilting right leans right](docs/media/lean-right.webp)
-
-![Peeking out of a doorway](docs/media/peek.webp)
-
 **Keep looking around with the gun tilted.** With the second sights up, the view goes on following your head.
-
-![Looking aside while the gun is tilted](docs/media/gun-tilted.webp)
 
 **See your head on screen.** The small head moves as yours does, like in a mirror. It's there for videos, and to see
 what your tracker sees. One switch hides it.
 
-The keys in the pictures are another mod, [Hall Effect Keys](https://github.com/devinhorowitz/Hall-Effect-Keys). Head Look
+The keys in the video are another mod, [Hall Effect Keys](https://github.com/devinhorowitz/Hall-Effect-Keys). Head Look
 doesn't need it. With both, a lean by the head shows on Q and E.
 
 ## What you need
