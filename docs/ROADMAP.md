@@ -13,6 +13,11 @@ In this order, and only once the list in [Testing](TESTING.md) is through.
    - `db.actor:set_actor_lookout_coef(share)` sets how far, so the lean can follow the tilt. It has to be given back like
      `g_aimpos`, or Q and E lean less.
    - `cam_Lookout` in `ActorCameras.cpp` stops the lean at a wall.
+   - **Beside Hall Effect Keys** (Devin's own mod, 0.2.0 read), which sets the same coefficient by how deep Q or E is: **a key
+     pressed by hand wins.** At its press, give the coefficient back at once, before the first hold, because the other mod
+     takes what it finds as the full lean and restores it later. While a key is down, set nothing. Taking over after it: hold
+     first, then read the coefficient, because a hold that no finger makes (`key_state`) has the other mod restore it.
+     Neither mod has to change for that. A test should run its real `hall_keys.script` beside ours, or a small copy of its rule.
    - Needs a dead zone of its own, since a head tilts a little whenever it turns, and `roll_strength` at 0 beside it.
    - **First:** a full lean tilts the game's own camera by about 11 degrees, and `strengths()` takes it for level. See whether
      the gun stays on the aim with Q or E held and the head turned, and teach the pretend game that tilt.
