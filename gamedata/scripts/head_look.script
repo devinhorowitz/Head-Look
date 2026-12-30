@@ -19,7 +19,7 @@ VERSION = "0.1.0"
 DEFAULTS = {                    -- the options page takes them from here
     on = true,
     feel = "auto",              -- one of FEELS, "auto", or "own" for the sliders below
-    deadzone = 4,               -- degrees the head turns before the view does
+    soft_center = 6,            -- about how many degrees around straight ahead turn the view less
     start = 0,                  -- degrees at which a glance begins; 0: the view follows all the time
     yaw_strength = 200,         -- % of the head's turn, sideways
     pitch_strength = 150,       -- ... up and down
@@ -41,16 +41,17 @@ DEFAULTS = {                    -- the options page takes them from here
 -- Ready-made sets of the sliders. The bodycam one is calmer, because the bodycam engines move the view
 -- against the gun by themselves (up to 9 degrees with their usual settings), and both add up.
 FEELS = {
-    follow = { deadzone = 4, start = 0, yaw_strength = 200, pitch_strength = 150, roll_strength = 0, yaw_most = 60, pitch_most = 30, smooth = 40 },
-    glance = { deadzone = 0, start = 10, yaw_strength = 300, pitch_strength = 150, roll_strength = 0, yaw_most = 75, pitch_most = 30, smooth = 40 },
-    bodycam = { deadzone = 5, start = 0, yaw_strength = 150, pitch_strength = 100, roll_strength = 25, yaw_most = 40, pitch_most = 20, smooth = 65 },
+    follow = { soft_center = 6, start = 0, yaw_strength = 200, pitch_strength = 150, roll_strength = 0, yaw_most = 60, pitch_most = 30, smooth = 40 },
+    glance = { soft_center = 0, start = 10, yaw_strength = 300, pitch_strength = 150, roll_strength = 0, yaw_most = 75, pitch_most = 30, smooth = 40 },
+    bodycam = { soft_center = 8, start = 0, yaw_strength = 150, pitch_strength = 100, roll_strength = 25, yaw_most = 40, pitch_most = 20, smooth = 65 },
 }
 
 local HOLD_MS = 1500            -- a gap this long in the tracking holds the view; a longer one lets it go
 local SEARCH_MS = 50            -- no pose from any reader: ask them again after this long
 local EASE = 0.35               -- seconds for the view to come and go
 local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
-local FASTEST = 400             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
+local FASTEST = 600             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
+local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
 local GLANCE_END = 0.6          -- a glance ends at this share of the angle at which it began
 
 local min, max, abs, floor = math.min, math.max, math.abs, math.floor
@@ -139,9 +140,9 @@ end
 
 local function shaped(dt)
     local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
-    local step = FASTEST * dt
-    view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw, s.deadzone, s.yaw_strength, s.yaw_most), step)
-    view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch, s.deadzone, s.pitch_strength, s.pitch_most), step)
+    local step, share = FASTEST * dt, head_look_math.easing(yaw, pitch, s.soft_center)
+    view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most), step)
+    view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch * share, s.pitch_strength, s.pitch_most), step)
     view.roll = head_look_math.toward(view.roll, roll * s.roll_strength, step)
     if s.start > 0 then
         glancing = abs(yaw) > (glancing and s.start * GLANCE_END or s.start)
@@ -168,6 +169,7 @@ local function on_update()
     weight = head_look_math.toward(weight, not why and glancing and 1 or 0, dt / EASE)
     aim = head_look_math.toward(aim, axr_main.weapon_is_zoomed and s.aim_strength or 1, dt / AIM_EASE)
     local w = head_look_math.smoothstep(weight) * aim
+    if abs(view.yaw) + abs(view.pitch) + abs(view.roll) < UNSEEN then w = 0 end
     local seen
     if w > 0 then
         seen = head_look_camera.turn(actor, view.yaw * w, view.pitch * w, view.roll * w, s.shots)

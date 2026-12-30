@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A soft center instead of the dead zone.** Around straight ahead the view used to stand still, then come loose and be
+  pulled in. Now it moves with every movement of the head, a little less near the middle, and by the same curve sideways,
+  up and slanted. The slider is new and starts at its default of 6 degrees.
+- **Less delay:** the smoothing gives way sooner once the head moves, and the view may turn 600 degrees a second instead of
+  400.
 - **The values on screen** no longer have a `\n` in the middle.
 - **Grenade launchers and 3DSS for GAMMA:** while a launcher under the gun is in use, `g_aimpos` is left alone, and a value
   that another mod sets is never undone. Tested outside the game only.

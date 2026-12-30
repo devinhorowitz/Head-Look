@@ -32,7 +32,7 @@ function on_mcm_load()
         check("shots"),
         slider("aim_strength", 0, 100),
         heading("own"),
-        slider("deadzone", 0, 20),
+        slider("soft_center", 0, 20),
         slider("start", 0, 30),
         slider("yaw_strength", 25, 600),
         slider("pitch_strength", 0, 400),

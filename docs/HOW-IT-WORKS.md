@@ -8,7 +8,7 @@ at `5bfd2f8` (2026-12-26), under `src/`.
 | Script | Job |
 |---|---|
 | `head_look.script` | Decides when, how far and how fast the view turns. Settings, keys, beginning and end |
-| `head_look_math.script` | The numbers only: dead zone, smoothing, the five strengths. No game calls |
+| `head_look_math.script` | The numbers only: soft center, smoothing, the five strengths. No game calls |
 | `head_look_camera.script` | The five turns in the camera, and the borrowed `g_aimpos` |
 | `head_look_freetrack.script` | The reader for OpenTrack |
 | `head_look_demo.script` | The reader for the pretend head |

@@ -8,18 +8,33 @@ local cos, sin, tan, rad = math.cos, math.sin, math.tan, math.rad
 
 ---------------------------------------------------------------- from the head to the view
 
-local KNEE = 4                  -- degrees past the dead zone until the full strength is reached
+local CENTER = 0.4              -- the share of the strength that is there straight ahead
 local SOFT = 0.7                -- from this share of the largest turn on, the view slows down toward it
 
--- How far the view turns for so far a turn of the head: nothing inside the dead zone, then more and more,
--- and never past the largest turn. No step and no corner anywhere, since either would be felt.
-function shape(head, deadzone, strength, most)
-    local a = abs(head) - deadzone
-    if a <= 0 or most <= 0 then return 0 end
-    a = (a < KNEE and a * a / (2 * KNEE) or a - KNEE / 2) * strength
-    local soft = most * SOFT
+local function tanh(x)
+    local e = exp(-2 * x)
+    return (1 - e) / (1 + e)
+end
+
+-- How much of the head's turn counts. Around straight ahead it is less, so a head that is never quite
+-- still hardly shows; soft is about how many degrees that reaches. It is never nothing, and it grows
+-- evenly: a dead zone would let the view hang loose at its edge and then pull it in. Sideways and up
+-- count together, so a turn feels the same whichever way it goes.
+function easing(yaw, pitch, soft)
+    local r = sqrt(yaw * yaw + pitch * pitch)
+    if soft <= 0 then return 1 end
+    r = r / soft
+    if r < 1e-4 then return CENTER end
+    return 1 - (1 - CENTER) * tanh(r) / r
+end
+
+-- How far the view turns for that: so many times as far, and never past the largest turn. No step and
+-- no corner anywhere, since either would be felt.
+function shape(turn, strength, most)
+    if most <= 0 then return 0 end
+    local a, soft = abs(turn) * strength, most * SOFT
     if a > soft then a = soft + (most - soft) * (1 - exp((soft - a) / (most - soft))) end
-    return head < 0 and -a or a
+    return turn < 0 and -a or a
 end
 
 -- Turns the first value toward the second, at most by so much.
@@ -45,7 +60,7 @@ function smoothed(f, x, dt, smooth)
     local function share(hz) return 1 - exp(-2 * math.pi * hz * dt) end
     f.v = f.v + (((x - (f.last or f.x)) / dt) - f.v) * share(1)
     f.last = x
-    local hz = 0.5 + 10 * (1 - smooth) ^ 2 + 0.12 * abs(f.v)
+    local hz = 0.5 + 10 * (1 - smooth) ^ 2 + 0.25 * abs(f.v)
     f.x = f.x + (x - f.x) * share(hz)
     return f.x
 end

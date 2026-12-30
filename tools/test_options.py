@@ -77,16 +77,16 @@ def texts():
 
 def without_mcm():
     g = Game(setup="ui_mcm = nil").head(20).run(1500)
-    near("the script's own defaults", g.look.view_yaw, 28)
+    near("the script's own defaults", g.look.view_yaw, 32.818)
     check("no error", "!" not in g.log, g.log)
 
 
 def takes_them_at_once():
     g = Game().head(20).run(1500)
     g.option(feel="own", yaw_strength=100).run(1000)
-    near("the sliders", g.look.view_yaw, 14)
+    near("the sliders", g.look.view_yaw, 16.409)
     g.option(feel="follow").run(1000)
-    near("only with the own feel", g.look.view_yaw, 28)
+    near("only with the own feel", g.look.view_yaw, 32.818)
     g.option(on=False).run(2500)
     check("off", g.look.view_yaw == 0 and g.look.turns == 0, g.look.view_yaw)
 
@@ -95,7 +95,7 @@ def on_screen():
     g = Game().head(20).run(3000)
     check("nothing unless asked for", len(g.w.says) == 0 and "changes a second" not in g.log)
     g = Game(options={"show": True}).head(20, -10).run(3000)
-    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R28 D6 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
+    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R34 D13 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
     check("the values", re.fullmatch(want, g.w.says[len(g.w.says)]), g.w.says[len(g.w.says)])
     check("once a second in the log", 3 <= g.log.count("changes a second") <= 4, g.log.count("changes a second"))
     g = Game(options={"show": True}, tracker=False).run(1000)

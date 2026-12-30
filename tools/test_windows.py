@@ -1,5 +1,6 @@
 """The reader on real Windows memory: tools/fake_tracker.py writes, head_look_freetrack.script reads, through
-kernel32 on both sides. Only on Windows; elsewhere it says so and passes. Close OpenTrack first."""
+kernel32 on both sides. Only on Windows; elsewhere it says so and passes. OpenTrack writes to the same
+memory, so the test is left out while it runs."""
 import os
 import subprocess
 import sys
@@ -37,7 +38,9 @@ def reads_what_is_sent():
     reader.close()
 
 
-if sys.platform == "win32":
-    run([reads_what_is_sent], {})
-else:
+if sys.platform != "win32":
     print("not run: it needs Windows")
+elif "opentrack.exe" in subprocess.run(["tasklist"], capture_output=True, text=True, errors="replace").stdout.lower():
+    print("NOT RUN: OpenTrack is running. Close it to test the reader on real memory.")
+else:
+    run([reads_what_is_sent], {})

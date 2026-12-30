@@ -78,11 +78,11 @@
 	<string id="ui_mcm_head_look_own_heading">
 		<text>My own feel</text>
 	</string>
-	<string id="ui_mcm_head_look_deadzone">
-		<text>Dead zone (degrees)</text>
+	<string id="ui_mcm_head_look_soft_center">
+		<text>Soft center (degrees)</text>
 	</string>
-	<string id="ui_mcm_head_look_deadzone_desc">
-		<text>Your head can turn this far before the view does.</text>
+	<string id="ui_mcm_head_look_soft_center_desc">
+		<text>Around straight ahead, about this far, the view turns less, so small movements of your head hardly show. Higher is calmer, 0 is the same strength everywhere.</text>
 	</string>
 	<string id="ui_mcm_head_look_start">
 		<text>A glance begins at (degrees)</text>

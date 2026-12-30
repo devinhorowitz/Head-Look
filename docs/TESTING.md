@@ -103,7 +103,8 @@ because the mod has borrowed it.
 
 ## 7. The Eye Tracker 5
 
-In OpenTrack: input Tobii, output **freetrack 2.0 Enhanced**, Start. Its filter low at first, because both smooth.
+In OpenTrack: input Tobii, output **freetrack 2.0 Enhanced**, Start. Its filter low at first, because both smooth: with Devin's
+Eye Tracker 5, OpenTrack's usual 1.5 degrees of rotation smoothing added about 120 ms and 0.3 added about 20.
 
 - [ ] OpenTrack's own picture moves with your head. If not, the trouble is before the mod; close Tobii Game Hub
       and try again.
@@ -112,7 +113,7 @@ In OpenTrack: input Tobii, output **freetrack 2.0 Enhanced**, Start. Its filter 
 - [ ] `changes a second`: about 33?
 - [ ] The delay: turn your head quickly. Compare Smoothing at 0, 40 and 80.
 - [ ] The center key. Then look away from the tracker and back: does the view jump?
-- [ ] Play for half an hour. Eyes tired, queasy, annoyed? Follow or Glance? Which strength and dead zone?
+- [ ] Play for half an hour. Eyes tired, queasy, annoyed? Follow or Glance? Which strength and soft center?
 
 The defaults are guesses. What feels right here should replace them.
 

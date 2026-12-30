@@ -78,11 +78,11 @@
 	<string id="ui_mcm_head_look_own_heading">
 		<text>Своё поведение</text>
 	</string>
-	<string id="ui_mcm_head_look_deadzone">
-		<text>Мёртвая зона (градусы)</text>
+	<string id="ui_mcm_head_look_soft_center">
+		<text>Мягкий центр (градусы)</text>
 	</string>
-	<string id="ui_mcm_head_look_deadzone_desc">
-		<text>Насколько можно повернуть голову, прежде чем повернётся обзор.</text>
+	<string id="ui_mcm_head_look_soft_center_desc">
+		<text>Примерно на столько градусов от прямого взгляда обзор поворачивается слабее, и мелкие движения головы почти не видны. Больше - спокойнее, 0 - одинаковая сила везде.</text>
 	</string>
 	<string id="ui_mcm_head_look_start">
 		<text>Взгляд начинается с (градусы)</text>
