@@ -36,6 +36,9 @@ DEFAULTS = {                    -- the options page takes them from here
     lean_full = 28,             -- ... and at which it is the game's full lean
     aim_strength = 0,           -- % that is left while aiming down the sights
     shots = true,               -- shots follow the gun, not the view
+    arms = true,                -- the view stays where the arms look whole, with something in the hands
+    arms_down = 18,             -- so many degrees down, straight ahead; less to the left, more to the right
+    arms_left = 50,             -- ... and so many to the left, where it can't look down at all
     invert_yaw = false,
     invert_pitch = false,
     invert_roll = false,
@@ -62,6 +65,7 @@ local WARN_AFTER = 5            -- seconds without a pose: the player is told
 local SEARCH_MS = 50            -- no pose from any reader: ask them again after this long
 local EASE = 0.35               -- seconds for the view to come and go
 local AIM_EASE = 0.15           -- ... when the player raises the sights: faster than the game does it
+local HANDS = 0.5               -- ... for the arms' limit, when something is taken in hand or put away
 local FASTEST = 600             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
 local GAP_MS, AFTER_GAP = 250, 0.02     -- after a gap this long (the game's menu, a stutter) time goes on with a step of so many seconds
 local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
@@ -183,6 +187,7 @@ local head = { yaw = 0, pitch = 0, roll = 0 }   -- how the player's is turned, s
 local last_time = nil
 local weight, aim = 0, 1        -- how much of the turn there is: with everything else, and with the sights up
 local glancing = false
+local armed = 0                 -- how much of the arms' limit there is
 local changes, rate, rate_at, last_yaw = 0, 0, 0, nil
 
 local function turned(axis, dt)
@@ -195,8 +200,15 @@ local function shaped(dt)
     local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
     head.yaw, head.pitch, head.roll = yaw, pitch, roll
     local step, share = FASTEST * dt, head_look_math.easing(yaw, pitch, s.soft_center)
-    view.yaw = head_look_math.toward(view.yaw, head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most), step)
-    view.pitch = head_look_math.toward(view.pitch, head_look_math.shape(pitch * share, s.pitch_strength, s.pitch_most), step)
+    local to_yaw = head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most)
+    local to_pitch = head_look_math.shape(pitch * share, s.pitch_strength, s.pitch_most)
+    if armed > 0 then
+        local part = head_look_math.smoothstep(armed)
+        local arms_yaw, arms_pitch = head_look_math.above_arms(to_yaw, to_pitch, s.arms_down, s.arms_left)
+        to_yaw, to_pitch = to_yaw + (arms_yaw - to_yaw) * part, to_pitch + (arms_pitch - to_pitch) * part
+    end
+    view.yaw = head_look_math.toward(view.yaw, to_yaw, step)
+    view.pitch = head_look_math.toward(view.pitch, to_pitch, step)
     view.roll = head_look_math.toward(view.roll, roll * s.roll_strength, step)
     if s.start > 0 then
         glancing = abs(yaw) > (glancing and s.start * GLANCE_END or s.start)
@@ -271,6 +283,8 @@ local function on_update()
     local there = s.on and read(now)
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
     warn(actor, there, dt)
+    local hands = s.arms and (actor:active_item() or actor:active_detector())
+    armed = head_look_math.toward(armed, hands and 1 or 0, dt / HANDS)
     if there and seen_at == now then shaped(dt) end
     if s.lean and not why and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
         head_look_lean.follow(actor, head.roll, s.lean_start, s.lean_full)
@@ -375,7 +389,7 @@ local function on_options()
 end
 
 local function on_leave()
-    s, reader, last_time, weight, aim, glancing = nil, nil, nil, 0, 1, false
+    s, reader, last_time, weight, aim, glancing, armed = nil, nil, nil, 0, 1, false, 0
     used.yaw, used.pitch, raised, shown = 0, 0, 0, 0
     next_search, seen_at, missing = 0, -1e9, 0
     for _, f in pairs(filters) do head_look_math.forget(f) end

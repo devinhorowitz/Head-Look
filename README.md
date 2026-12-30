@@ -107,6 +107,8 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 - **Without a tracker** the game plays as before. From 0.2.1 on, it tells you when no tracking data comes in, in the game
   and at the top of the options.
 - **If you turn far**, the gun leaves the screen, because it stays where you aim.
+- **You look less far down and to the left** with something in your hands (from 0.2.1 on), because the game's arms end there.
+  If your field of view hides that anyway, allow more under **Your arms** in the options, or turn it off.
 - **While you run**, tilting your head doesn't lean you (from 0.2.1 on), because the game would slow you to a walk. Q and E still do.
 - **What you pick up or talk to** is what you look at. The headlamp stays with your aim.
 - **The game's free look** works as before. While you use it, your head doesn't turn the view.

@@ -87,6 +87,27 @@
 	<string id="ui_mcm_head_look_head_y_desc">
 		<text>0 — верх, 100 — низ.</text>
 	</string>
+	<string id="ui_mcm_head_look_arms_heading">
+		<text>Ваши руки</text>
+	</string>
+	<string id="ui_mcm_head_look_arms">
+		<text>Скрывать, где кончаются руки</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_desc">
+		<text>Руки в игре обрываются сразу за краем обычного обзора. Когда у вас что-то в руках, вид меньше поворачивается вниз и влево, чтобы не было видно открытого конца рукава. Он плавно замедляется, без рывка. Выкл.: вид поворачивается настолько, насколько его ведёт голова.</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_down">
+		<text>Предел вниз, глядя прямо (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_down_desc">
+		<text>Чем дальше влево, тем меньше; вправо больше. Числа подходят для самых коротких из обычных рук и типичного оружия при поле зрения 80. Если края рук не видно никогда, попробуйте больше. Если видно, меньше. Зависит от вашего поля зрения.</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_left">
+		<text>Предел влево (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_left_desc">
+		<text>Здесь вид выравнивается и дальше не поворачивается. Если слева видно край руки, поставьте меньше.</text>
+	</string>
 	<string id="ui_mcm_head_look_fight_heading">
 		<text>В бою</text>
 	</string>

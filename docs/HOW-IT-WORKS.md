@@ -62,6 +62,29 @@ than 0.5 degrees with a gun in hand. It gives it back when the head is straight,
 game writes `user.ltx` from there), at death, at the end of a level and after an error. A player's own `on` is
 never touched.
 
+## Where the arms end
+
+The game's arms are made for a view that looks ahead. They stop just outside it, and a turn to the left and down shows the open
+end of a sleeve. `above_arms` in `head_look_math.script` keeps the view out of there while something is in the hands.
+
+The numbers come from GAMMA's own files, worked out on 2026-12-30: 186 arm models, each in the idle pose of 226 different
+gun setups (3,560 guns share them), drawn as the engine does it at a field of view of 80 and `hud_fov` 0.65 on a 16:9 screen.
+For each, how far down can the view turn before a point of the open end comes onto the screen? For the shortest of the usual
+arms with a typical gun (half the guns allow more, half less):
+
+| Turned to | 50 left | 40 left | 30 left | 20 left | 10 left | ahead | 20 right | 40 right |
+|---|---|---|---|---|---|---|---|---|
+| Degrees down | 2 | 6 | 8 | 12 | 16 | 18 | 24 | 32 |
+
+That is nearly a straight line, so the limit is one: 18 degrees down ahead, nothing at 50 to the left. Of all pairs of a usual
+arm and a gun, 67% could show an end on the left before, and 19% can with the limit. So it isn't a promise:
+
+- Seventeen models were left out, because with many guns they show their ends without any turn: five Metro suits, seven
+  trenchcoats, three novice suits, `duty_pantsir` and `merc_ace_seva`. In another 25 no open end was found.
+- Guns held close or low show an end earlier. A limit for all of them would leave no view to the left at all.
+- Only idle poses were measured, not reloading or sprinting, and what the gun itself hides wasn't counted.
+- Another field of view, `hud_fov` or screen shape moves the ends. That is what the two sliders are for.
+
 ## OpenTrack's memory
 
 `FT_SharedMem`, 108 bytes: `FTHeap` in OpenTrack's `freetrackclient/fttypes.h`, filled by

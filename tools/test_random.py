@@ -103,7 +103,7 @@ class Player:
             ("yaw_most", r.choice((10, 75))), ("pitch_most", r.choice((5, 60))), ("roll_strength", r.choice((0, 100))), ("smooth", r.choice((0, 40, 100))),
             ("start", r.choice((0, 30))), ("soft_center", r.choice((0, 20))), ("yaw_strength", r.choice((25, 600))), ("invert_yaw", r.random() < 0.5),
             ("lean_start", r.choice((5, 30))), ("lean_full", r.choice((10, 45))), ("demo", r.random() < 0.3), ("show", r.random() < 0.5),
-            ("head", r.random() < 0.7), ("head_size", r.choice((50, 250)))))
+            ("head", r.random() < 0.7), ("arms", r.random() < 0.7), ("arms_down", r.choice((5, 18, 60))), ("arms_left", r.choice((10, 50, 75))), ("head_size", r.choice((50, 250)))))
         self.done[-1] += " %s=%s" % (name, value)
         self.g.option(**{name: value})
         if name in ("gaze", "aim_strength"):

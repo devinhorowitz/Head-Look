@@ -38,6 +38,16 @@ function shape(turn, strength, most)
     return turn < 0 and -a or a
 end
 
+-- The game's arms end not far out of its own view, and a turn to the left and down shows where. So with something in
+-- the hands the view stays above a line: so many degrees down where the player aims, less the further left, and at
+-- so many degrees to the left it is level and the turn ends. The numbers come from the game's models:
+-- docs/HOW-IT-WORKS.md. It slows down toward the line as it does toward the largest turn.
+function above_arms(yaw, pitch, down, left)
+    if yaw < 0 then yaw = shape(yaw, 1, left) end
+    if pitch < 0 then pitch = shape(pitch, 1, down * (1 + yaw / left)) end
+    return yaw, pitch
+end
+
 -- Turns the first value toward the second, at most by so much.
 function toward(at, goal, step)
     return at < goal and min(goal, at + step) or max(goal, at - step)

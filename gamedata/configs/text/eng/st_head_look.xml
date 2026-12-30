@@ -87,6 +87,27 @@
 	<string id="ui_mcm_head_look_head_y_desc">
 		<text>0 is the top, 100 the bottom.</text>
 	</string>
+	<string id="ui_mcm_head_look_arms_heading">
+		<text>Your arms</text>
+	</string>
+	<string id="ui_mcm_head_look_arms">
+		<text>Hide where the arms end</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_desc">
+		<text>The arms in the game end just outside its normal view. With something in your hands, the view turns less far down and to the left, so you do not see the open end of a sleeve. It slows down gently, without a stop. Off: the view goes as far as your head turns it.</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_down">
+		<text>Furthest down, looking ahead (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_down_desc">
+		<text>Less the further left you look, more to the right. The numbers fit the shortest usual arms and a typical gun, at a field of view of 80. If you never see an arm end, try more. If you do, take less. Your field of view changes it.</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_left">
+		<text>Furthest left (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_arms_left_desc">
+		<text>At this point the view is level and turns no further. If you see an arm end on the left, take less.</text>
+	</string>
 	<string id="ui_mcm_head_look_fight_heading">
 		<text>In a fight</text>
 	</string>

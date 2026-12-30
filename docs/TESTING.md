@@ -75,6 +75,9 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
+- [ ] **The arms.** With a rifle in hand, look left and down: no open end of a sleeve shows, and the view slows down gently. The
+      same with a pistol, and with another outfit. Empty hands: the view goes further, without a jerk as the gun comes out.
+
 ## 3. The shots
 
 If your own `g_aimpos` is on, the borrowing is never tried. So go through this step twice: with it on, then with

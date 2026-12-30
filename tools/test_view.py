@@ -54,13 +54,20 @@ MUTANTS = {
     "trusts that the player can be turned": (CORE, "n.gaze and head_look_camera.can_carry(db.actor)", "n.gaze"),
     "never lets go of the camera": (CORE, "local UNSEEN = 0.02", "local UNSEEN = 0"),
     "no center": (CORE, "center.yaw, center.pitch, center.roll = pose.yaw, pose.pitch, pose.roll", ""),
+    "the arms' ends show": (CORE, "s.arms and (actor:active_item() or actor:active_detector())", "false"),
+    "empty hands count as arms": (CORE, "s.arms and (actor:active_item() or actor:active_detector())", "s.arms"),
+    "the option for the arms does nothing": (CORE, "s.arms and (actor:active_item()", "(actor:active_item()"),
+    "the arms' limit comes with a jerk": (CORE, "local HANDS = 0.5", "local HANDS = 0.001"),
+    "as far down on the left": (MATH, "down * (1 + yaw / left)", "down"),
+    "as far down to the wrong side": (MATH, "down * (1 + yaw / left)", "down * (1 - yaw / left)"),
+    "left without an end": (MATH, "    if yaw < 0 then yaw = shape(yaw, 1, left) end\n", ""),
     "no pause": (CORE, "        paused = not paused\n", ""),
 }
 
 
 def follows():
     """The view follows the head, the gun and its shots stay, and the mouse keeps aiming."""
-    g = Game().head(20, 10).run(1500)
+    g = Game(options={"arms": False}).head(20, 10).run(1500)
     near("twice the head's turn, less the soft center", g.look.view_yaw, turned(20, 10))
     near("up", g.look.view_pitch, turned(20, 10, 1.65, 30, axis=1))
     for what in ("gun_yaw", "gun_pitch", "shot_yaw", "shot_pitch"):
@@ -72,6 +79,41 @@ def follows():
     g.head(-20).run(1500)
     near("to the left", g.look.view_yaw, 50 - turned(20))
     near("the horizon stays level", g.look.tilt, 0, 0.05)
+
+
+ARMS = dict(feel="own", soft_center=0, yaw_strength=100, pitch_strength=100, yaw_most=75, pitch_most=60, smooth=0)
+
+
+def arms_end():
+    """With something in the hands, the view doesn't go where the arms end: to the left, and down, the less the further left."""
+    def seen(yaw, pitch, **more):
+        look = Game(options=dict(ARMS, **more)).head(yaw, pitch).run(2500).look
+        return look.view_yaw, look.view_pitch
+    for yaw in (-60, -50, -40, -25, -10, 0, 20, 45):
+        x, y = seen(yaw, -40)
+        check("never past the line, at %d" % yaw, x > -50.1 and y > min(0, -18 * (1 + x / 50)) - 0.1, x, y)
+    near("no further left than that", seen(-75, 0)[0], -50, 2)
+    near("nor down, ahead", seen(0, -40)[1], -18, 1)
+    check("further down to the right", seen(30, -40)[1] < -24, seen(30, -40))
+    near("up is free", seen(-20, 25)[1], 25)
+    near("and so is the right", seen(50, 0)[0], 50)
+    x, y = seen(-10, -5)
+    near("near the middle nothing changes: left", x, -10)
+    near("down", y, -5)
+    near("the player's own numbers", seen(0, -50, arms_down=40)[1], -40, 3)
+    near("and to the left", seen(-70, 0, arms_left=30)[0], -30, 1)
+    near("off: as far as the head", seen(-45, -30, arms=False)[1], -30)
+    empty = Game(options=ARMS, setup="W.item = nil").head(-45, -30).run(2500).look
+    near("empty hands: as far as the head", empty.view_pitch, -30)
+    g = Game(options=ARMS, setup="W.item = nil").head(-45, -30).run(1000)
+    since = len(g.w.trace)
+    g.set(item="wpn_ak74").run(1500)
+    f = g.frames(since)
+    step = max(abs(b["view_pitch"] - a["view_pitch"]) for a, b in zip(f, f[1:]))
+    check("the gun comes out: gently there", 0 < step < 2.5, step)
+    check("and there it is", g.look.view_pitch > -5, g.look.view_pitch)
+    g.w.item = None
+    near("and back when it is put away", g.run(1500).look.view_pitch, -30)
 
 
 def smooth():
@@ -411,4 +453,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, never_upside_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
+run([follows, arms_end, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, never_upside_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
