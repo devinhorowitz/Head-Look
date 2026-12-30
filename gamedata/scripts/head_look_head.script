@@ -224,7 +224,7 @@ end
 local function farther(a, b) return a.depth < b.depth end
 
 local function draw_axes(turn, there)
-    local gray = there and GetARGB(255, 205, 205, 210) or GetARGB(255, 100, 100, 105)
+    local gray = there and 205 or 100
     for i = 1, #AXES do
         local from, to = AXES[i][1], AXES[i][2]
         local x1, y1, z1 = turn(from[1], from[2], from[3])
@@ -238,11 +238,13 @@ local function draw_axes(turn, there)
         local l = sqrt(dx * dx + dy * dy)
         local ux, uy = 1, 0
         if l > 0.5 then ux, uy = dx / l, dy / l end
+        -- one that points at you would be a speck on the face: it fades away
+        local color = GetARGB(floor(255 * max(0, min(1, (l / unit - 0.15) / 0.2))), gray, gray, gray + 5)
         local size = min(0.2 * unit, l)                                 -- the arrow's point; one that comes straight at you has none
-        lay(a[1], (x1 + x2 - ux * size) / 2, (y1 + y2 - uy * size) / 2, max(0.04 * unit, l - size), 0.04 * unit, ux, uy, gray)
+        lay(a[1], (x1 + x2 - ux * size) / 2, (y1 + y2 - uy * size) / 2, max(0.04 * unit, l - size), 0.04 * unit, ux, uy, color)
         local wide = 0.07 * unit
         local bx, by = x2 - ux * size, y2 - uy * size
-        if not triangle(a[2], a[3], x2, y2, bx - uy * wide, by + ux * wide, bx + uy * wide, by - ux * wide, gray) then
+        if not triangle(a[2], a[3], x2, y2, bx - uy * wide, by + ux * wide, bx + uy * wide, by - ux * wide, color) then
             a[2]:Show(false)
             a[3]:Show(false)
         end

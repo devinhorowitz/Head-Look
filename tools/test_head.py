@@ -9,6 +9,7 @@ from pretend_game import COMPAT, CORE, HEAD, Game, check, near, run, turned  # n
 
 MUTANTS = {
     "turns the wrong way": (HEAD, "return x * cy + z * sy, y, z * cy - x * sy", "return x * cy - z * sy, y, z * cy + x * sy"),
+    "a speck on the nose": (HEAD, "(l / unit - 0.15) / 0.2", "1"),
     "nods the wrong way": (HEAD, "y, z = y * cp + z * sp, z * cp - y * sp", "y, z = y * cp - z * sp, z * cp + y * sp"),
     "tilts the wrong way": (HEAD, "x, y = x * cr + y * sr, y * cr - x * sr", "x, y = x * cr - y * sr, y * cr + x * sr"),
     "the back of the head in front": (HEAD, "return a.depth < b.depth", "return a.depth > b.depth"),
@@ -90,6 +91,11 @@ def whole():
                 for p in parts:
                     left *= 1 - covers(p, x, y)
                 check("a hole in the head", left < 0.1, head, i, j, left)
+    # at rest the arrow out of the face is not seen, turned it is
+    def nose(yaw):
+        g = Game(options={"lean": False}).head(yaw).run(2500)
+        return sum(i["texture"] == "white" and list(i["color"].values())[0] > 100 for i in seen(g)[0])
+    check("four arrows at rest, and six when turned", (nose(0), nose(30)) == (4, 6), nose(0), nose(30))
     # looking down, the chin hides the neck, which is darker
     g = Game(options={"lean": False}).head(pitch=-25).run(2500)
     x0, y0, x1, y1 = disc(g)
