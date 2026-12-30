@@ -26,6 +26,9 @@ MUTANTS = {
                                                "    full = full or actor:get_actor_lookout_coef()\n    level.hold_action(way < 0 and left or right)\n"),
     "flutters where it begins": (LEAN, "local END = 0.8", "local END = 1"),
     "leans out of a sprint": (CORE, "floor(level.actor_moving_state() / SPRINT) % 2 == 0", "true"),
+    "a tilt stops a run": (LEAN, " or asked == 0 and running()", ""),
+    "a lean ends as the player walks off": (LEAN, "asked == 0 and running()", "running()"),
+    "walking is running": (LEAN, "and not (has(WALK) or has(CROUCH) or axr_main.weapon_is_zoomed)", ""),
     "leans behind a menu": (CORE, "if s.lean and not why and", "if s.lean and"),
     "the option does nothing": (CORE, "if s.lean and not why and", "if not why and"),
     "beside a mod that leans by itself": (COMPAT, 'return rawget(_G, "dlac") ~= nil or', "return false and"),
@@ -169,6 +172,26 @@ def for_the_other_mod():
     near("nothing where it may not lean", g.set(menu=True).run(500).lua.eval(wish), 0, 0)
 
 
+def not_while_running():
+    """The game walks in a lean, so a tilted head mustn't stop a run. FORWARD, LEFT, CROUCH, WALK as in actor_moving_state."""
+    FORWARD, LEFT, CROUCH, WALK = 1, 4, 16, 32
+    lean = 45 * (20 - 9.6) / (28 - 9.6)
+    for way in (FORWARD, LEFT, FORWARD + LEFT):
+        g = Game().set(moving=way).head(0, 0, 20).run(1500)
+        check("no lean in a run", g.w.lean == 0 and g.w.lean_coef == 1, way, g.w.lean)
+        near("and none is asked for", g.lua.eval("head_look_lean.wish()"), 0, 0)
+        near("it comes with the stop", g.set(moving=0).run(1500).w.lean, lean, 1)
+        near("and stays when the player walks off", g.set(moving=way).run(1500).w.lean, lean, 1)
+        near("to the other side too", g.head(0, 0, -20).run(2500).w.lean, -lean, 1)
+        g.head().run(1500).head(0, 0, 20).run(1500)
+        near("the next one waits again", g.w.lean, 0, 0)
+    for slow in (dict(moving=FORWARD + WALK), dict(moving=FORWARD + CROUCH), dict(moving=FORWARD, zoom=True)):
+        near("walking, crouched or aiming it leans", Game().set(**slow).head(0, 0, 20).run(1500).w.lean, lean, 1)
+    g = Game().set(moving=FORWARD).head(0, 0, 20).run(1000).do("W.finger(16, true)").run(1500)
+    near("Q leans in a run as ever", g.w.lean, -45, 0.1)
+    near("and the run goes on after it", g.do("W.finger(16, false)").run(1500).w.lean, 0, 0)
+
+
 def not_always():
     for what, there, away in (("menu", True, False), ("talking", True, False), ("cam", 2, 0), ("freelook", 2, 0), ("moving", 4096, 0)):
         g = Game().set(**{what: there}).head(0, 0, 25).run(1500)
@@ -210,4 +233,4 @@ def beside_the_keys():
         near("and nothing is left behind", g.w.lean_coef, 1, 0)
 
 
-run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_always, beside_the_keys], MUTANTS)
+run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, not_always, beside_the_keys], MUTANTS)

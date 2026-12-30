@@ -4,6 +4,8 @@
 
 Found outside the game, by thousands of games of random play and by the tests of Hall Effect Keys.
 
+- **A tilted head no longer stops a run.** The game never runs in a lean, so while you run, your head doesn't begin one. It
+  does when you stop, walk, crouch or aim, and a lean that is there goes on as you walk off. Q and E lean as ever.
 - **A lean by the head ends gently.** At its end the body used to kick outward for a moment, by a few degrees.
 - **Second lean keys work.** If you gave a lean another key, pressing that one against your head stopped every lean.
 - **With lean keys that toggle** (`g_lookout_toggle`), your head no longer makes their lean smaller. It can't lean by itself

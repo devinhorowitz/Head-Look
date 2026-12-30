@@ -120,7 +120,7 @@ class Player:
         self.w.wall = self.r.choice((90, 90, 10, 0))
 
     def sprint(self):
-        self.w.moving = self.r.choice((0, 4096))
+        self.w.moving = self.r.choice((0, 0, 1, 5, 33, 17, 4097))
 
     def level(self):
         self.w.leave()

@@ -14,6 +14,8 @@ local LEAST = 0.05              -- the smallest lean, as a share of the game's
 local END = 0.8                 -- a lean ends at this share of the tilt at which it began
 local LEANING = 8192            -- the first of the two bits in level.actor_moving_state() that say so; the other is twice that
 
+local CROUCH, WALK = 16, 32     -- two more of its bits; the four directions are the ones below 16
+
 local full                      -- the game's own number, while it is borrowed
 local side = 0                  -- -1 while the head leans the player to the left, 1 to the right
 local asked, share = 0, 0       -- the side the head asks for, and how much of the lean
@@ -67,13 +69,21 @@ function possible(actor)
     return level.hold_action ~= nil and key_state ~= nil and actor.set_actor_lookout_coef ~= nil and not head_look_compat.leans_itself()
 end
 
+-- The game never runs in a lean, so a head that isn't quite level would stop a run: there, a lean by the head
+-- doesn't begin. One that is there already goes on.
+local function running()
+    local state = level.actor_moving_state()
+    local function has(bit) return math.floor(state / bit) % 2 == 1 end
+    return state % 16 ~= 0 and not (has(WALK) or has(CROUCH) or axr_main.weapon_is_zoomed)
+end
+
 -- Once a frame. tilt: of the head, in degrees; from start on it leans, and at most all the way.
 function follow(actor, tilt, start, most)
     local way, from = tilt < 0 and -1 or 1, start * END
     local by = math.abs(tilt)
     -- with lean keys that toggle, a script can't hold one down, and the lean there is belongs to them
     if get_console_cmd(1, "g_lookout_toggle") then return let_go(actor, true) end
-    if by < (way == asked and from or start) then return let_go(actor) end
+    if by < (way == asked and from or start) or asked == 0 and running() then return let_go(actor) end
     asked, share = way, math.max(LEAST, math.min(1, (by - from) / math.max(1, most - from)))
     local left, right = bind_to_dik(key_bindings.kL_LOOKOUT), bind_to_dik(key_bindings.kR_LOOKOUT)
     local key, its = by_hand(left, right)
