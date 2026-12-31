@@ -152,6 +152,10 @@ class Player:
                 w.torch_id = self.r.randint(100, 60000)
                 self.g.do("W.make_torch()")
             if w.lit != (what != "off"):                    # item_device.script asks first, too
+                if what == "off":
+                    self.put_out = w.now
+                elif self.put_out == w.now:                 # off and on between two frames: the mod can't see that,
+                    self.relit = w.now                      # and hides the game's light again within a second
                 w.torch.enable_torch(None, what != "off")
 
     def slow(self):
@@ -193,12 +197,14 @@ class Player:
                 self.fail("the gun left the aim", across, look.gun_pitch - w.pitch)
         self.was_fov = w.fov
         beam = w.beam()
-        if beam.own + beam.mine != (1 if w.lit else 0):
+        unseen = w.lit and beam.own == beam.mine == 1 and w.now - self.relit <= 1000 + w.dt
+        if beam.own + beam.mine != (1 if w.lit else 0) and not unseen:
             self.fail("the headlamp's beams", w.lit, beam.own, beam.mine)
         if not -0.001 <= w.lean_coef <= 1:
             self.fail("the lean's number", w.lean_coef)
 
     was_fov, paused, times, settle = None, False, [], 0
+    put_out = relit = -10000
 
     def pass_time(self, ms):
         w, r = self.w, self.r
