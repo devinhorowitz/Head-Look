@@ -101,6 +101,8 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 - **Set a center key** and press it whenever straight ahead isn't quite straight ahead.
 - **It feels slow?** OpenTrack smooths the movement too, and that adds up. With the Eye Tracker 5, turning OpenTrack's
   rotation smoothing down from 1.5 to 0.3 degrees took the delay it adds from about 120 to about 20 milliseconds.
+- **It shakes, or it still feels slow?** [Tuning the smoothing](docs/TUNING.md) shows step by step how to find what suits
+  your tracker, light and seat.
 - **Something goes the wrong way?** Swap it at the end of the options.
 - **You lean without meaning to?** Raise **A lean begins at**. It is 12 degrees, and a full lean is 28.
 - **Three feels:** *Follow* turns the view all the time, *Glance* only once your head is turned a good way, and *Bodycam*
