@@ -20,7 +20,7 @@ leaning work. The bodycam mods haven't been tried. Your job is to try the rest, 
 |---|---|
 | **Checked by running it** | The turning math against numbers from the engine's own matrix code. The settings, keys and states in a pretend game. OpenTrack's memory layout, and reading it through real Windows calls, under Wine and on Windows 11 (with `fake_tracker.py`, not OpenTrack itself) |
 | **Read in the engine's code, not run** | That the turns can be set in every frame, that the gun follows only two of them, that `g_aimpos` sends shots along the barrel, that the bodycam engine adds its movement on top |
-| **Guesses** | The feels and all defaults. The direction of the tilt. How the crosshair, scopes and guns close to a wall behave. How the headlamp's light looks beside the game's own. How much delay there is |
+| **Guesses** | The feels and all defaults. The direction of the tilt. How the crosshair, scopes and guns close to a wall behave. How much delay there is |
 
 ## Known risks
 

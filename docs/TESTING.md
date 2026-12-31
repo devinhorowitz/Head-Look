@@ -30,9 +30,9 @@ Turn on **Show the values on screen**. One line, in two halves:
 
 The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines:
 
-- `[Head Look 0.2.0] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
+- `[Head Look 0.3.0] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
 - `poses from ...` and `no more poses from ...` as a tracker comes and goes.
-- `![Head Look 0.2.0] switched off after an error: ...` means the mod is off until the next load. Fix that first.
+- `![Head Look 0.3.0] switched off after an error: ...` means the mod is off until the next load. Fix that first.
 
 ## 1. It does no harm
 
@@ -66,7 +66,7 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
       Devin, 2026-12-29: it matches, and a recording shows no gaps. The frame rate wasn't compared.
 - [x] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
       Devin, 2026-12-29: in a recording, on both sides.
-- [ ] Turn your head while the main menu is open, then close it: the view turns there quickly, without a jump. (0.2.1)
+- [ ] Turn your head while the main menu is open, then close it: the view turns there quickly, without a jump. (0.3.0)
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [x] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips. (2026-12-30)
 - [x] It moves evenly, without steps. If it steps, note the frame rate.
@@ -81,10 +81,14 @@ If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. Th
 - [x] **The headlamp.** In the dark, with the headlamp on, turn your head: its light goes where you look, and there is one beam,
       not two. (2026-12-30: it does. In the video the beam stays in the middle of the view while the gun is off to either side,
       and it doesn't flicker when the lamp's own light is hidden again.)
-- [ ] It is as bright and wide as with the option off.
-- [ ] With a flashlight in the hand, and with a light or laser on the gun: those stay with the gun, so you light two places.
-- [ ] Switch the headlamp off and on, turn OpenTrack off and on, look from outside, and load a save with the lamp on: never two
-      beams, never none. In an emission it flickers as ever.
+- [x] It is as bright and wide as with the option off. (2026-12-30, measured in pictures of a wall 29 m away.)
+- [x] With a flashlight in the hand, and with a light or laser on the gun: those stay with the gun, so you light two places.
+      (2026-12-30, by a test script with a pretend head: with the view turned 32 degrees, the flashlight's beam was still within a
+      degree of the aim, and the headlamp's went with the view. The light built into a BRN-180 stayed on the aim too. The same on
+      Bodycam 0.4.2, with 16 degrees. No laser was tried.)
+- [x] Switch the headlamp off and on, and look from outside: never two beams, never none. While lamps flicker, it flickers as ever.
+      (2026-12-30, by the same script. The flickering was switched on by hand, without an emission.)
+- [ ] Turn OpenTrack off and on, load a save with the lamp on, and the lamp in a real emission.
 
 ## 3. The shots
 

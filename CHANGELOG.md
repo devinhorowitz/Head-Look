@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 — not released yet
+## 0.3.0 — 2026-12-30
 
 Found outside the game, by thousands of games of random play and by the tests of Hall Effect Keys.
 

@@ -42,7 +42,7 @@ Nothing of theirs is in this repository. What is written here was read in their 
 - **For scripts:** a table `bodycam` (`get_active_motion_mode`, `get_bool`, `get_float`) and `first_person.get_pose`, both of
   which Head Look uses. `level.queue_actor_camera_delta` and `queue_actor_mouse_look` turn the player's aim, so they are no
   use for looking. For bringing the gun to the gaze, the first one is just right.
-- **Measured in the game** (0.4.2 with Head Look 0.2.1, 2026-12-30, by a test script in the STALKER project):
+- **Measured in the game** (0.4.2 with a version just before Head Look 0.3.0, 2026-12-30, by a test script in the STALKER project):
   - `set_actor_direction` turns the aim in the next frame, but the view only after 8 to 16 frames. So the picture swung by up
     to 4.6 degrees while the sights went up with the head 12 degrees to the right, and by 8.3 with it 10 to the left and 6 up.
   - Through `queue_actor_camera_delta`, aim and view are both there in the next frame, and the picture moved 0.8 at most.
