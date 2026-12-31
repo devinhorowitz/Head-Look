@@ -38,6 +38,8 @@ class Player:
         engine = ENGINES[seed % len(ENGINES)]
         self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
         self.w = self.g.w
+        # what the camera is asked for in the end: the mod's own number may be more while the gun swings to the gaze
+        self.g.do("local turn = head_look_camera.turn head_look_camera.turn = function(...) local seen = turn(...) W.sent = seen and seen.yaw or 0 return seen end")
         self.w.keys_first = seed // len(ENGINES) % 2 == 1   # both orders of the keys and the update
         self.g.do("""
             W.make_torch()
@@ -173,8 +175,8 @@ class Player:
             self.fail([line for line in w.log.values() if "after an error" in line][0])
         if look.turns not in (0, 5):
             self.fail("some turns are missing", look.turns)
-        if abs(s.yaw) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 2 * self.tilt + 0.01:     # straight may be a tilt to the other side
-            self.fail("too far", s.yaw, s.pitch, s.roll)
+        if abs(w.sent or 0) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 2 * self.tilt + 0.01:     # straight may be a tilt to the other side
+            self.fail("too far", w.sent, s.pitch, s.roll)
         if w.dt < 200 and self.times and max(self.times) < 0.2 and abs(look.tilt) > max(100, 2 * self.tilt + 30):
             self.fail("upside down", look.tilt)
         # the picture: the mouse moves it, and the head no faster than it may

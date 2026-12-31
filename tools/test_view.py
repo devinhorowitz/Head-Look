@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pretend_game import CAMERA, COMPAT, CORE, MATH, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
+    "the view turns too far": (CAMERA, "yaw = max(-WIDEST, min(WIDEST, yaw))", ""),
     "upside down": (MATH, "local MOST_ROLL = rad(88)", "local MOST_ROLL = rad(179)"),
     "the aim is lost where the roll stops": (MATH, "vj = plus(plus({ 0, 0, 0 }, cos(angle) / flat_long, flat), sin(angle) / right_long, right)", ""),
     "a broken off swing snaps": (CORE, "abs(view[axis] - viewed[axis]) + LEFTOVER * dt", "1000"),
@@ -427,6 +428,15 @@ def cut_off_scene():
     near("the next game isn't held", g.look.view_yaw, turned(20))
 
 
+def never_too_far():
+    """While the gun is still on its way to the gaze, the mod's own number can be over the most there is. The camera stops there."""
+    for side in (-1, 1):
+        g = Game().head(20 * side).run(1000)
+        g.do("local turn = head_look_camera.turn head_look_camera.turn = function(actor, yaw, ...) return turn(actor, yaw * 4, ...) end").run(300)
+        near("75 degrees and no more", g.look.view_yaw, 75 * side, 0.1)
+        check("the gun is at the aim", abs(g.look.gun_yaw) < 0.6, g.look.gun_yaw)
+
+
 def errors():
     """Something is wrong: one line in the log, and the game's own view."""
     g = Game(files=False).head(20).run(1000)
@@ -453,4 +463,4 @@ def demo():
     check("switched on in the options, tracker or not", max(abs(r["view_yaw"]) for r in g.frames()) > 20)
 
 
-run([follows, arms_end, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, never_upside_down, older_engine, after_a_gap, cut_off_scene, errors, demo], MUTANTS)
+run([follows, arms_end, smooth, back_to_the_middle, leaves_nothing, borrows_the_setting, beside_the_scope_mod, goes_back, sights_go_to_the_gaze, tilted_aim, for_others, glances, limits, any_gun, keys, levels, sights_up_and_down, never_upside_down, older_engine, after_a_gap, cut_off_scene, never_too_far, errors, demo], MUTANTS)
