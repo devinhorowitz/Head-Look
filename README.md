@@ -8,6 +8,11 @@ your desk, or just a webcam, sees how you turn and tilt your head, and the game'
 **Version 0.3.0.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
 tracker, please say how it does.
 
+https://github.com/user-attachments/assets/0305ff5b-b743-48dd-9ed4-dd3c5a09caae
+
+Look first, tilt to lean, two lights, inspect. A script moves the head and the aim here; for real play, see
+[the longer video](#see-it). Music: Red Forest, from the G.A.M.M.A. soundtrack.
+
 [What it does](#what-it-does) · [See it](#see-it) · [Installing](#installing) · [Setting it up](#setting-it-up)
 
 ## What it does
