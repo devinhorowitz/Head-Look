@@ -104,10 +104,10 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [ ] W, A, S and D as fast as ever, with the body shifted too. Leave the seat: the player stands still, or goes back.
 - [ ] With Hall Effect Keys: after steps, a light press walks as slowly as before.
 
-- [ ] **Sit up and sink down.** The picture goes up and down a little and gently, the gun with it, and the sights stay true. Look steeply up and
+- [x] (Devin, 2026-12-31, with the Tobii: it all works) **Sit up and sink down.** The picture goes up and down a little and gently, the gun with it, and the sights stay true. Look steeply up and
       down meanwhile: it is always straight up, never forward. The readout says `up` or `down`. (1.0.0)
-- [ ] **Lean back.** A little more to see, and nothing jumps on the way from leaning in to leaning back. (1.0.0)
-- [ ] Turn your head far with a hand over the tracker, then take the hand away: the view glides there. (1.0.0)
+- [x] (Devin, the same) **Lean back.** A little more to see, and nothing jumps on the way from leaning in to leaning back. (1.0.0)
+- [x] (Devin, the same) Turn your head far with a hand over the tracker, then take the hand away: the view glides there. (1.0.0)
 - [ ] Press the center key with the head turned: the view glides to the middle. (1.0.0)
 - [ ] Open and close the game's menu while leaned in: the zoom is where it was, without a jump. (1.0.0)
 

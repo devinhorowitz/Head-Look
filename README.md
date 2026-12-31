@@ -88,7 +88,7 @@ https://github.com/user-attachments/assets/09c3ff3e-feb5-41ce-b3eb-3f0643cf3943
 
 | Tracker | Tried in the game |
 |---|---|
-| Tobii Eye Tracker 5 | yes, version 0.3.1 and test versions of 1.0.0 |
+| Tobii Eye Tracker 5 | yes, version 1.0.0 |
 | Webcam: Eternico ET206, 60 pictures a second | yes, version 0.2.0, reported by a player |
 | Webcam: Angetube 862Pro, with LookPilot Facecam | yes, version 0.2.0, reported by a player |
 
