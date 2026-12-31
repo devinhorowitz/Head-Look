@@ -23,6 +23,7 @@ MUTANTS = {
 }
 GAMES, STEPS = 80, 60
 CENTER, PAUSE = 60, 61
+SHIFT = 42
 LEAN_KEYS = 16, 18, 200, 201                                # Q, E, and a second one for each
 ENGINES = (None, None, "W.make_bodycam(0, true)", "db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil")
 
@@ -134,6 +135,13 @@ class Player:
     def sprint(self):
         self.w.moving = self.r.choice((0, 0, 1, 5, 33, 17, 4097))
 
+    def shift(self):
+        w = self.w
+        w.moving = self.r.choice((1, 1, 1, 5, 0))
+        w.tired = self.r.random() < 0.1
+        w.sprint_toggle = self.r.random() < 0.5
+        w.finger(SHIFT, not w.held[SHIFT])
+
     def level(self):
         self.w.leave()
         self.w.lean = 0
@@ -164,7 +172,7 @@ class Player:
         self.w.dt = self.r.choice((4, 7, 16, 16, 33, 120, 400))
 
     ACTIONS = [turn_head] * 6 + [straight] * 2 + [sights] * 4 + [option] * 4 + [finger] * 2 + [key] * 2 + [
-        lamp, lamp, tracker, gun, state, state, camera, main_menu, setting, wall, sprint, level, slow]
+        lamp, lamp, tracker, gun, state, state, camera, main_menu, setting, wall, sprint, shift, shift, level, slow]
 
     # ------------------------------------------------------------------ what must hold
 
@@ -227,7 +235,7 @@ class Player:
         w.dt = 16
         self.g.head()
         self.g.option(demo=False)
-        for dik in LEAN_KEYS:
+        for dik in LEAN_KEYS + (SHIFT,):
             if w.held[dik]:
                 w.finger(dik, False)
         self.pass_time(500)

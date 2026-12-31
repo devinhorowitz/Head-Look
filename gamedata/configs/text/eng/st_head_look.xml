@@ -151,7 +151,7 @@
 		<text>Tilt your head to lean</text>
 	</string>
 	<string id="ui_mcm_head_look_lean_desc">
-		<text>The player leans the way your head tilts, as with the keys, and further the more you tilt. A key you press always counts more. Not while sprinting.</text>
+		<text>The player leans the way your head tilts, as with the keys, and further the more you tilt. A key you press counts more. A sprint wins over any lean, and the lean comes back after it.</text>
 	</string>
 	<string id="ui_mcm_head_look_lean_start">
 		<text>A lean begins at (degrees)</text>

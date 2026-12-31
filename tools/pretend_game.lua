@@ -11,6 +11,7 @@ W = {
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
     aimpos = false, aimpos_zoom = true, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
     sway = 0, wall = 90, lean = 0, lean_coef = 1, held = {}, moving = 0,   -- lean: the body's, degrees to the right; held: keys under a finger
+    sprint = false, sprint_wish = false, sprint_toggle = true, tired = false,   -- mcSprint in mstate_real and mstate_wishful; g_sprint_toggle
     wish = {}, real = {}, toggle = false,                   -- to the left and to the right: mstate_wishful, mstate_real; g_lookout_toggle
     width = 2560, height = 1440, windows = {}, panels = {}, pictures = {},
     behind = { yaw = 0, pitch = 0 }, queue = {},            -- the bodycam engine: how far the view trails the aim; turns asked for
@@ -131,7 +132,7 @@ W.send = send
 
 -- The engine updates the player first and hands on the keys that are down after that, at the same time_global()
 -- (CGamePersistent is in seqFrame before CInput). With mt_schedulerRT 1 it is the other way around: keys_first.
-local function hold_keys() for dik in pairs(W.held) do level.hold_action(dik) end end
+local function hold_keys() for dik in pairs(W.held) do W.hold(dik) end end
 function W.frame()
     W.now = W.now + W.dt
     if W.main_menu then return end                          -- the game stands still behind its menu
@@ -141,6 +142,11 @@ function W.frame()
     -- CActor::shedule_Update: the body goes by the state there was (g_Orientate), and only then do the keys held since
     -- the last time make the next one (g_cl_ValidateMState), so a lean lasts a step longer than its key. Then they
     -- are forgotten, and then the scripts have their turn
+    -- g_cl_CheckControls comes before both: no sprint out of a lean, and the wish for one is lost if a lean is wished for too
+    local bits = function(n) return math.floor(W.moving / n) % 2 == 1 end
+    local fast = not (W.wish[1] or W.wish[2] or W.zoom or bits(32))
+    W.sprint = W.sprint_wish and fast and bits(1) and not (bits(16) or W.real[1] or W.real[2] or W.tired)
+    if not (fast and bits(1)) or bits(16) then W.sprint_wish = false end
     local to = (W.real[2] and 45 or 0) - (W.real[1] and 45 or 0)
     to = math.max(-W.wall, math.min(W.wall, to * W.lean_coef))
     W.lean = W.lean < to and math.min(to, W.lean + 90 * W.dt / 1000) or math.max(to, W.lean - 90 * W.dt / 1000)
@@ -150,6 +156,7 @@ function W.frame()
         W.real = { W.real[1] or W.wish[1], W.real[2] or W.wish[2] }
     end
     if not W.toggle then W.wish = {} end
+    if not W.sprint_toggle then W.sprint_wish = false end
     if not W.started then
         W.started = true
         send("actor_on_first_update")
@@ -165,7 +172,19 @@ function W.frame()
 end
 
 local SIDES = { [16] = 1, [18] = 2, [200] = 1, [201] = 2 }       -- Q and E, and a second key for each
-function W.press(dik) send("on_key_press", dik) end
+local SHIFT = 42
+function W.press(dik)                                       -- CLevel::IR_OnKeyboardPress: the scripts first, then the player
+    send("on_key_press", dik)
+    if dik == SHIFT and W.sprint_toggle then W.sprint_wish = not W.sprint_wish end
+end
+function W.hold(dik)                                        -- CLevel::IR_OnKeyboardHold: level_input.script asks, and then the scripts hear of it
+    local flags = { ret_value = true }
+    send("on_before_key_hold", dik, dik_to_bind(dik), false, flags)
+    if not flags.ret_value then return end
+    send("on_key_hold", dik)
+    if SIDES[dik] and not W.toggle then W.wish[SIDES[dik]] = true end           -- CActor::IR_OnKeyboardHold
+    if dik == SHIFT and not W.sprint_toggle then W.sprint_wish = true end
+end
 function W.finger(dik, down)
     W.held[dik] = down or nil
     if down and W.toggle and SIDES[dik] then                 -- CActor::IR_OnKeyboardPress
@@ -202,6 +221,7 @@ end
 function get_console_cmd(kind, name)
     if kind == 1 and name == "g_aimpos" then return W.aimpos end
     if kind == 1 and name == "g_lookout_toggle" then return W.toggle end
+    if kind == 1 and name == "g_sprint_toggle" then return W.sprint_toggle end
     if kind == 1 and name == "g_aimpos_zoom" then return W.aimpos_zoom end
     if kind == 2 and name == "hud_fov" then return W.hud_fov end
     error("unknown console variable " .. tostring(name))
@@ -217,17 +237,20 @@ end
 local function find(id)
     for _, e in ipairs(W.effectors) do if e.id == id then return e end end
 end
-key_bindings = { kL_LOOKOUT = 1, kR_LOOKOUT = 2 }
-function bind_to_dik(action) return ({ 16, 18 })[action] end                    -- the first key only
-function dik_to_bind(dik) return SIDES[dik] or 0 end
+key_bindings = { kL_LOOKOUT = 1, kR_LOOKOUT = 2, kSPRINT_TOGGLE = 3 }
+function bind_to_dik(action) return ({ 16, 18, 42 })[action] end                    -- the first key only
+function dik_to_bind(dik) return SIDES[dik] or dik == 42 and 3 or 0 end
 function key_state(dik) return W.held[dik] and 1 or 0 end                       -- a finger, not a script
 level = {
-    hold_action = function(dik)                             -- CLevel::IR_OnKeyboardHold: the scripts hear of it too
+    hold_action = function(dik)
         assert(SIDES[dik], "a key that leans nobody")
-        send("on_key_hold", dik)
-        if not W.toggle then W.wish[SIDES[dik]] = true end  -- CActor::IR_OnKeyboardHold
+        W.hold(dik)
     end,
-    actor_moving_state = function() return W.moving + (W.real[1] and 8192 or 0) + (W.real[2] and 16384 or 0) end,
+    press_action = function(dik)
+        assert(dik == SHIFT, "a key no script should press")
+        W.press(dik)
+    end,
+    actor_moving_state = function() return W.moving + (W.sprint and 4096 or 0) + (W.real[1] and 8192 or 0) + (W.real[2] and 16384 or 0) end,
     -- level_script.cpp:893. A power of 0 isn't set, so it stays 1.
     add_cam_effector = function(file, id, cyclic, callback, fov, hud, power)
         local turn = W.files[file]

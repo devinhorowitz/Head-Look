@@ -5,7 +5,7 @@ Look around with your head and lean by tilting it, while the gun stays on your a
 **This isn't VR.** There is no headset: you play on your normal screen, with your mouse and keyboard. A small tracker on
 your desk, or just a webcam, sees how you turn and tilt your head, and the game's view follows. It adds to how you already play.
 
-**Version 0.3.0.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
+**Version 0.3.1.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
 tracker, please say how it does.
 
 https://github.com/user-attachments/assets/0305ff5b-b743-48dd-9ed4-dd3c5a09caae
@@ -22,7 +22,7 @@ not where you look.
 
 **Aim where you look.** Raise the sights while you look aside, and the gun swings to what you're looking at.
 
-**Lean by tilting your head.** The further you tilt, the further you lean. Q and E work as before, and always win.
+**Lean by tilting your head.** The further you tilt, the further you lean. Q and E work as before, and win over your head. A sprint wins over any lean.
 
 **Keep looking around with the gun tilted.** With the second sights up, the view goes on following your head.
 
@@ -80,7 +80,7 @@ https://github.com/user-attachments/assets/09c3ff3e-feb5-41ce-b3eb-3f0643cf3943
 
 | Tracker | Tried in the game |
 |---|---|
-| Tobii Eye Tracker 5 | yes, version 0.3.0 |
+| Tobii Eye Tracker 5 | yes, version 0.3.1 |
 | Webcam: Eternico ET206, 60 pictures a second | yes, version 0.2.0, reported by a player |
 | Webcam: Angetube 862Pro, with LookPilot Facecam | yes, version 0.2.0, reported by a player |
 
@@ -116,6 +116,7 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 - **You look less far down and to the left** with something in your hands (from 0.3.0 on), because the game's arms end there.
   If your field of view hides that anyway, allow more under **Your arms** in the options, or turn it off.
 - **While you run**, tilting your head doesn't lean you (from 0.3.0 on), because the game would slow you to a walk. Q and E still do.
+- **A sprint wins over a lean** (from 0.3.1 on), by your head or by Q and E. After it, the lean comes back if you still hold it.
 - **What you pick up or talk to** is what you look at.
 - **Your headlamp shines where you look** (from 0.3.0 on). A flashlight in your hand, and a light or laser on your gun, point
   where you aim. So you can light two places at once. It is an option.

@@ -8,18 +8,26 @@
     A key under a finger always wins. Hall Effect Keys sets the same number by how deep Q or E is pressed, and
     takes what it finds at the first hold after a press for the full lean. So it has to be back by then: pressed().
     wish() tells that mod what the head asks for, also while a finger is on a key.
+
+    A sprint wins over a lean, the head's or a finger's: makes_way().
 ]]
 
 local LEAST = 0.05              -- the smallest lean, as a share of the game's
 local END = 0.8                 -- a lean ends at this share of the tilt at which it began
 local LEANING = 8192            -- the first of the two bits in level.actor_moving_state() that say so; the other is twice that
 
-local CROUCH, WALK = 16, 32     -- two more of its bits; the four directions are the ones below 16
+local CROUCH, WALK, SPRINT = 16, 32, 4096   -- more of its bits; the four directions are the ones below 16, the first is forward
+local BEGIN, OVER = 700, 150    -- ms: a sprint that hasn't begun by then won't; and one is over when it has been gone so long
+local SETTLED = 50              -- ms after the lean, by which a sprint would be there if the game still knew of the wish
 
 local full                      -- the game's own number, while it is borrowed
 local side = 0                  -- -1 while the head leans the player to the left, 1 to the right
 local asked, share = 0, 0       -- the side the head asks for, and how much of the lean
 local fingers = {}              -- lean keys that were pressed by hand: the key -> its side
+local dash                      -- the sprint a lean makes way for
+local again = 0                 -- the side the head leaned to before it
+local shift, hit                -- the sprint key that was pressed last, and whether that was just now
+local refused = false           -- it is still down, but there was no sprint
 
 local function give_back(actor)
     if full then actor:set_actor_lookout_coef(full) end
@@ -35,7 +43,10 @@ function let_go(actor, now)
 end
 
 -- another level, another player: nothing to give back
-function forget() full, side, asked, share, fingers = nil, 0, 0, 0, {} end
+function forget()
+    full, side, asked, share, fingers = nil, 0, 0, 0, {}
+    dash, again, shift, hit, refused = nil, 0, nil, nil, false
+end
 
 local function side_of(dik)
     local action = dik_to_bind(dik)
@@ -44,8 +55,10 @@ end
 
 -- A key went down. Each lean may have two, and bind_to_dik() tells only the first, so they are kept here.
 function pressed(actor, dik)
+    if dik_to_bind(dik) == key_bindings.kSPRINT_TOGGLE then shift, hit = dik, true end
     local way = side_of(dik)
     if not way then return end
+    if dash and key_state(dik) == 1 then dash, refused = nil, true end  -- a new lean, and that ends a sprint
     if key_state(dik) == 1 then fingers[dik] = way end
     give_back(actor)
 end
@@ -69,12 +82,56 @@ function possible(actor)
     return level.hold_action ~= nil and key_state ~= nil and actor.set_actor_lookout_coef ~= nil and not head_look_compat.leans_itself()
 end
 
+local function bits(state, bit) return math.floor(state / bit) % 2 == 1 end
+
+-- A sprint wins over a lean. The game has it the other way around: it doesn't sprint out of a lean, and drops the wish
+-- for it (CActor::CanSprint, g_cl_CheckControls). So while this says yes, no key leans the player (may_hold), and if
+-- the wish is lost by then, the sprint key is pressed once more. After the sprint the lean is there again, if the head
+-- or the finger still is. Once a frame; tilt and start as for follow().
+function makes_way(tilt, start, now)
+    local state, pressed_now = level.actor_moving_state(), hit
+    local toggles = get_console_cmd(1, "g_sprint_toggle")
+    local key = shift or bind_to_dik(key_bindings.kSPRINT_TOGGLE)
+    local down = key_state(key) == 1
+    hit = nil
+    if not down then refused = false end
+    if again ~= 0 and tilt * again < start * END then again = 0 end     -- the head is back, or on the other side
+    if not dash then
+        local by_finger = false
+        for dik in pairs(fingers) do by_finger = by_finger or key_state(dik) == 1 end
+        local wanted = pressed_now
+        if not toggles then wanted = down and not refused end
+        if not wanted or not (asked ~= 0 or by_finger) or not bits(state, 1) or axr_main.weapon_is_zoomed
+            or get_console_cmd(1, "g_lookout_toggle") then return false end
+        dash, again = { from = now }, asked
+    elseif bits(state, SPRINT) then
+        dash.seen = now
+    elseif dash.seen then
+        if now - dash.seen > OVER then dash = nil end
+    elseif now - dash.from > BEGIN then
+        dash, refused = nil, true
+    elseif math.floor(state / LEANING) % 4 == 0 then
+        dash.upright = dash.upright or now
+        if toggles and not dash.asked and now - dash.upright > SETTLED then
+            dash.asked = true
+            level.press_action(key)
+            hit = nil
+        end
+    end
+    if dash then dash.now = now end
+    return dash ~= nil
+end
+
+-- on_before_key_hold: may this key be held? Not a lean key while a sprint has its way.
+function may_hold(dik, now)
+    return not (dash and now - dash.now < BEGIN and side_of(dik))
+end
+
 -- The game never runs in a lean, so a head that isn't quite level would stop a run: there, a lean by the head
--- doesn't begin. One that is there already goes on.
+-- doesn't begin. One that is there already goes on, also after a sprint.
 local function running()
     local state = level.actor_moving_state()
-    local function has(bit) return math.floor(state / bit) % 2 == 1 end
-    return state % 16 ~= 0 and not (has(WALK) or has(CROUCH) or axr_main.weapon_is_zoomed)
+    return state % 16 ~= 0 and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)
 end
 
 -- Once a frame. tilt: of the head, in degrees; from start on it leans, and at most all the way.
@@ -83,7 +140,8 @@ function follow(actor, tilt, start, most)
     local by = math.abs(tilt)
     -- with lean keys that toggle, a script can't hold one down, and the lean there is belongs to them
     if get_console_cmd(1, "g_lookout_toggle") then return let_go(actor, true) end
-    if by < (way == asked and from or start) or asked == 0 and running() then return let_go(actor) end
+    if by < ((way == asked or way == again) and from or start) or asked == 0 and again == 0 and running() then return let_go(actor) end
+    again = 0
     asked, share = way, math.max(LEAST, math.min(1, (by - from) / math.max(1, most - from)))
     local left, right = bind_to_dik(key_bindings.kL_LOOKOUT), bind_to_dik(key_bindings.kR_LOOKOUT)
     local key, its = by_hand(left, right)

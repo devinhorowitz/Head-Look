@@ -30,9 +30,9 @@ Turn on **Show the values on screen**. One line, in two halves:
 
 The log (`appdata/logs/xray_*.log`) gets the same once a second, and these lines:
 
-- `[Head Look 0.3.0] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
+- `[Head Look 0.3.1] ready: ...` shows the engine, the feel and the number of readers. **It should say 2 ways to read a head.**
 - `poses from ...` and `no more poses from ...` as a tracker comes and goes.
-- `![Head Look 0.3.0] switched off after an error: ...` means the mod is off until the next load. Fix that first.
+- `![Head Look 0.3.1] switched off after an error: ...` means the mod is off until the next load. Fix that first.
 
 ## 1. It does no harm
 
@@ -67,6 +67,9 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [x] With Hall Effect Keys: tilt your head, and Q or E fills up in its picture, to the upper mark at a full lean.
       Devin, 2026-12-29: in a recording, on both sides.
 - [ ] Turn your head while the main menu is open, then close it: the view turns there quickly, without a jump. (0.3.0)
+- [x] Lean with your head, walk forward and press the sprint key: you straighten up and sprint. Stop the sprint with your head
+      still tilted: the lean is back. The same with Q held, and with a sprint key that is held (`g_sprint_toggle off`). (0.3.1)
+      Tried 2026-12-30 with the sprint key that toggles: works well. The held one is only tested outside the game.
 - [ ] Look round a corner, leaning and turned, and raise the sights: the gun goes to what you look at.
 - [x] Aim steeply up, then steeply down: the turn stays smooth, and nothing flips. (2026-12-30)
 - [x] It moves evenly, without steps. If it steps, note the frame rate.

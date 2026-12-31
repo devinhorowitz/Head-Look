@@ -16,7 +16,7 @@
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 DEFAULTS = {                    -- the options page takes them from here
     on = true,
@@ -298,7 +298,7 @@ local function on_update()
     local hands = s.arms and (actor:active_item() or actor:active_detector())
     armed = head_look_math.toward(armed, hands and 1 or 0, dt / HANDS)
     if there and seen_at == now then shaped(dt) end
-    if s.lean and not why and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
+    if s.lean and not why and not head_look_lean.makes_way(head.roll, s.lean_start, now) and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
         head_look_lean.follow(actor, head.roll, s.lean_start, s.lean_full)
     else
         head_look_lean.let_go(actor)
@@ -426,6 +426,9 @@ function on_game_start()
     RegisterScriptCallback("actor_on_first_update", guarded(on_first_update))
     RegisterScriptCallback("actor_on_update", guarded(on_update, true))
     RegisterScriptCallback("on_key_press", guarded(on_press, true))
+    RegisterScriptCallback("on_before_key_hold", guarded(function(dik, _, _, flags)
+        if not head_look_lean.may_hold(dik, time_global()) then flags.ret_value = false end
+    end, true))
     RegisterScriptCallback("on_option_change", guarded(on_options, true))
     RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open

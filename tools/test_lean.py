@@ -27,9 +27,20 @@ MUTANTS = {
                                                "    full = full or actor:get_actor_lookout_coef()\n    level.hold_action(way < 0 and left or right)\n"),
     "flutters where it begins": (LEAN, "local END = 0.8", "local END = 1"),
     "leans out of a sprint": (CORE, "floor(level.actor_moving_state() / SPRINT) % 2 == 0", "true"),
-    "a tilt stops a run": (LEAN, " or asked == 0 and running()", ""),
-    "a lean ends as the player walks off": (LEAN, "asked == 0 and running()", "running()"),
-    "walking is running": (LEAN, "and not (has(WALK) or has(CROUCH) or axr_main.weapon_is_zoomed)", ""),
+    "a tilt stops a run": (LEAN, " or asked == 0 and again == 0 and running()", ""),
+    "a lean ends as the player walks off": (LEAN, "asked == 0 and again == 0 and running()", "running()"),
+    "walking is running": (LEAN, "and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)", ""),
+    "a lean stops a sprint": (CORE, "not head_look_lean.makes_way(head.roll, s.lean_start, now) and", ""),
+    "the lost wish stays lost": (LEAN, "            level.press_action(key)\n", ""),
+    "pressed twice for one sprint": (LEAN, "not dash.asked and", ""),
+    "a finger stops a sprint": (LEAN, "return not (dash and", "return not (false and"),
+    "every key is stopped": (LEAN, "now - dash.now < BEGIN and side_of(dik)", "now - dash.now < BEGIN"),
+    "the lean doesn't come back": (LEAN, "asked == 0 and again == 0 and running()", "asked == 0 and running()"),
+    "gone, and yet it comes back": (LEAN, "    if again ~= 0 and tilt * again < start * END then again = 0 end ", ""),
+    "tries for a sprint for ever": (LEAN, "    elseif now - dash.from > BEGIN then\n        dash, refused = nil, true\n", ""),
+    "tries again and again": (LEAN, "down and not refused", "down"),
+    "straightens up without a step": (LEAN, "or not bits(state, 1) or", "or"),
+    "a new lean is no lean": (LEAN, "then dash, refused = nil, true end", "then end"),
     "leans behind a menu": (CORE, "if s.lean and not why and", "if s.lean and"),
     "the option does nothing": (CORE, "if s.lean and not why and", "if not why and"),
     "beside a mod that leans by itself": (COMPAT, 'return rawget(_G, "dlac") ~= nil or', "return false and"),
@@ -43,13 +54,15 @@ HALL = """
     local actor = db.actor
     local function back() if hall.base then actor:set_actor_lookout_coef(hall.base) hall.base = nil end end
     RegisterScriptCallback("on_key_hold", function(dik)
+        local action = dik_to_bind(dik)
+        if action ~= key_bindings.kL_LOOKOUT and action ~= key_bindings.kR_LOOKOUT then return end
         hall.frame = W.now
         if key_state(dik) ~= 1 then return back() end
         hall.base = hall.base or actor:get_actor_lookout_coef()
         actor:set_actor_lookout_coef(hall.base * hall.depth)
     end)
     RegisterScriptCallback("actor_on_update", function()
-        if hall.frame ~= W.now and level.actor_moving_state() == 0 then back() end
+        if hall.frame ~= W.now and math.floor(level.actor_moving_state() / 8192) % 4 == 0 then back() end
     end)
 """
 
@@ -198,6 +211,66 @@ def not_while_running():
     near("and the run goes on after it", g.do("W.finger(16, false)").run(1500).w.lean, 0, 0)
 
 
+def a_sprint_wins():
+    """Shift in a lean: the lean gives way, and comes back after the sprint if the head or the finger is still there."""
+    FORWARD, SHIFT = 1, 42
+    lean = 45 * (20 - 9.6) / (28 - 9.6)
+    down, up = "W.finger(42, true)", "W.finger(42, false)"
+    for toggle in (True, False):
+        for hall in (None, HALL):
+            for what, there, gone in (("the head", dict(roll=20), dict(roll=0)), ("Q", "W.finger(16, true)", "W.finger(16, false)")):
+                def do(g, it):
+                    return g.do(it) if isinstance(it, str) else g.head(0, 0, **it)
+                def stop(g):
+                    return g.do(down).run(60).do(up) if toggle else g.do(up)
+                g = Game(setup="W.sprint_toggle = %s %s" % (str(toggle).lower(), hall or "")).head().run(500)
+                do(g, there).run(1500).set(moving=FORWARD).run(500)
+                before = g.w.lean
+                check("a lean: " + what, abs(before) > 20, before, toggle)
+                g.do(down).run(100)
+                if toggle:
+                    g.do(up)
+                g.run(300)
+                check("the sprint begins: " + what, g.w.sprint, toggle, hall)
+                since = len(g.w.trace)
+                g.run(2000)
+                check("and goes on, upright: " + what, g.w.sprint and g.w.lean == 0 and g.w.lean_coef == 1, g.w.lean, g.w.lean_coef, toggle)
+                near("the head asks for nothing", g.lua.eval("head_look_lean.wish()"), 0, 0)
+                stop(g).run(1500)
+                near("the lean is back, though the player still runs: " + what, g.w.lean, before, 0.5)
+                check("and the sprint is over", not g.w.sprint)
+                g.do(down).run(100)
+                if toggle:
+                    g.do(up)
+                g.run(500)
+                do(g, gone).run(1000)
+                check("again", g.w.sprint, toggle, what)
+                stop(g).run(1500)
+                near("no lean left to come back: " + what, g.w.lean, 0, 0)
+                check("the number is the game's", g.w.lean_coef == 1, g.w.lean_coef)
+    # what isn't a sprint leaves the lean alone
+    for toggle in ("true", "false"):
+        g = Game(setup="W.sprint_toggle = " + toggle).head(0, 0, 20).run(1500)
+        since = len(g.w.trace)
+        g.do(down).run(1000)
+        near("standing still, nothing moves", min(r["lean"] for r in g.frames(since)), lean, 1)
+        check("no sprint", not g.w.sprint)
+        g = Game(setup="W.shifts = 0 RegisterScriptCallback('on_key_press', function(dik) if dik == 42 then W.shifts = W.shifts + 1 end end) W.tired = true W.sprint_toggle = " + toggle).head(0, 0, 20).run(1500).set(moving=FORWARD).do(down).run(2500)
+        near("too tired: the lean comes back", g.w.lean, lean, 1)
+        steps = [r["lean"] for r in g.frames(len(g.w.trace) - 60)]
+        check("the key is pressed for the player once at most", g.w.shifts <= 2, g.w.shifts)
+        near("and stays", max(steps) - min(steps), 0, 0.5)
+    g = Game().head(0, 0, 20).run(1500).set(moving=FORWARD).do(down).run(60).do(up).run(500)
+    check("in the sprint", g.w.sprint)
+    near("a tilt to the other side is a new one: not while the player runs", g.head(0, 0, -20).run(300).do(down).run(60).do(up).run(1500).w.lean, 0, 0)
+    g = Game().head(0, 0, 20).run(1500).set(moving=FORWARD).do(down).run(60).do(up).run(500).head().run(300).do(down).run(60).do(up).run(500)
+    near("and so is one after the head was straight", g.head(0, 0, 20).run(1500).w.lean, 0, 0)
+    g = Game().head(0, 0, 20).run(1500).set(moving=FORWARD).do(down).run(60).do(up).run(500).do("W.finger(16, true)").run(1500)
+    near("a lean key pressed in the sprint leans as ever", g.w.lean, -45, 0.1)
+    g = Game(options={"lean": False}).run(500).do("W.finger(16, true)").run(1500).set(moving=FORWARD).do(down).run(1500)
+    near("with the option off, Q is the game's", g.w.lean, -45, 0.1)
+
+
 def not_always():
     for what, there, away in (("menu", True, False), ("talking", True, False), ("cam", 2, 0), ("freelook", 2, 0), ("moving", 4096, 0)):
         g = Game().set(**{what: there}).head(0, 0, 25).run(1500)
@@ -248,11 +321,11 @@ def keys_before_the_update():
         made.append(play(self, *a, **k))
     Game.__init__ = keys_first
     try:
-        for test in (by_the_head, ends_gently, second_keys, for_the_other_mod, not_while_running, beside_the_keys):
+        for test in (by_the_head, ends_gently, second_keys, for_the_other_mod, not_while_running, a_sprint_wins, beside_the_keys):
             test()
     finally:
         Game.__init__ = play
     check("the games were played so", len(made) > 10)
 
 
-run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, not_always, beside_the_keys, keys_before_the_update], MUTANTS)
+run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, a_sprint_wins, not_always, beside_the_keys, keys_before_the_update], MUTANTS)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-12-30
+
+- **A sprint wins over a lean.** Press the sprint key while you lean and run forward: the lean gives way and you sprint. After
+  the sprint the lean comes back, if your head is still tilted or Q or E is still down. It used to be the other way around: in
+  a lean, the game took no notice of the sprint key. It works with a sprint key you hold and with one you tap
+  (`g_sprint_toggle`), but not with lean keys that toggle, nor with **Tilt your head to lean** off. A lean key you press
+  during the sprint ends it, as ever.
+
 ## 0.3.0 — 2026-12-30
 
 Found outside the game, by thousands of games of random play and by the tests of Hall Effect Keys.
