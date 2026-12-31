@@ -1,0 +1,216 @@
+--[[
+    Head Look: shift your upper body to the side and the player steps out that way, as far as you shift, and stays there
+    as long as you do. Come back, and the player is back on the same spot: a lean, but with the feet.
+    head_look.script says when, head_look_body.script how far.
+
+    It is the game's own walking: a script holds the movement keys down, frame by frame, as head_look_lean.script does
+    for a lean, so walls, ledges, tiredness and noise are the game's. The speed is the player's walking speed for that
+    one frame, set after everybody else's update and put back at the beginning of the next.
+
+    The way out is remembered in the world, not by the view: whoever steps out, turns to aim and comes back is behind the
+    same corner again. The game knows eight directions, and the one that leads there best is taken in each frame.
+
+    A finger on any of the four keys always wins. Wherever that takes the player, the shift there is by then counts as
+    already stepped out, so nobody is pulled back to where they came from.
+]]
+
+local FAR = 40                  -- cm: whoever is that far off isn't shifting but getting up
+local AWAY = 1.5                -- m: farther than this from where the player should be, something else has moved them
+local OUT, HOME = 0.12, 0.03    -- m: so far off it is worth a step: while shifted, and on the way back
+local THERE = 0.025             -- m: and here a step ends
+local FINE = 0.02               -- m: a shift that changes by less doesn't count
+local SLOWS = 0.25              -- m before the end at which the player slows down
+local LEAST = 0.3               -- the slowest step, as a share of a walk: slower ones get stuck
+local GLIDE = 0.08              -- seconds the player goes on for after the keys are up
+local STILL = 0.12              -- m a second: slower than this, the gliding is over
+local STUCK = 0.2               -- seconds without getting closer: there is a wall
+local CREEPS = 0.05             -- m a second: slower than this isn't getting closer
+local SLIDES = 0.8              -- and with less than this share of the way leading there, the player slides along one
+local TURNED = 0.9              -- the cosine of a turn after which there may be no wall any more
+local COAST = 0.3               -- seconds after a finger's key, or ours, in which the player may still be moving by it
+local WALK, CROUCH, CLIMB, LOOKOUT = 32, 16, 2048, 8192     -- bits of level.actor_moving_state(); of a lean the first of two
+
+local spot                      -- { x, z } where the player stands without the shift; nil: not known yet
+local vx, vz = 0, 0             -- from there to where the shift takes them, in the world, in m
+local out, most = 0, 1          -- the same as a length, to the left below 0; and the longest there can be
+local home = true               -- not shifted, and back: the player's to move
+local wall                      -- { x, z, out, rx, rz }: how far the player got to a wall, for which shift, and turned which way
+local rest_x, rest_z            -- where they were by then: the corner, or as near to it as they got
+local going = false             -- on the way
+local rolls = false             -- the keys are up, and the player glides the rest of it
+local idle, outward = 0, false  -- for how many seconds the player hasn't got closer; and is it the way out
+local last                      -- where the player was in the frame before
+local coast, ours = 0, 0        -- seconds left of a finger's movement, and of ours
+local base, mine                -- the player's walking speed, and what was last made of it
+local fingers = {}              -- movement keys that were pressed by hand
+
+local MOVES = { "kFWD", "kBACK", "kL_STRAFE", "kR_STRAFE" }
+
+function possible(actor)
+    return level.hold_action ~= nil and key_state ~= nil and actor.set_actor_walk_accel ~= nil and actor.get_actor_run_coef ~= nil
+        and actor.get_actor_direction ~= nil
+end
+
+-- At the beginning of each frame, whatever else happens. If somebody has set another speed meanwhile, that one stays.
+-- The last two numbers are kept, because a script that ran in between may have saved ours and set it again much later, as
+-- Cinematic Camera - CLIKRAD does. It is known by its value then.
+function restore(actor)
+    if mine and actor and math.abs(actor:get_actor_walk_accel() - mine) < 0.001 then actor:set_actor_walk_accel(base) end
+end
+
+-- No step in this frame: a menu, a talk, or the tracker has lost the player. They stay where they are, and it goes on later.
+-- Whoever is somewhere else by then was moved, and stays there; but the end of our own step, while the player still glides, isn't that.
+function let_go(actor, dt)
+    going = false
+    if ours > 0 and last then
+        local at = actor:position()
+        last.x, last.z, ours = at.x, at.z, ours - dt
+    end
+end
+
+-- Where the player stands now is where they stand without a shift: after the center key, or with the option off.
+function rest()
+    spot, vx, vz, out, home, going, last, rest_x, rest_z, wall = nil, 0, 0, 0, true, false, nil, nil, nil, nil
+end
+
+function give_back(actor)
+    restore(actor)
+    rest()
+end
+
+function forget()
+    rest()
+    base, mine, fingers, coast, ours = nil, nil, {}, 0, 0
+end
+
+-- A key went down. Each may have a second one, and bind_to_dik() tells only the first, so they are kept here.
+function pressed(dik)
+    local action = dik_to_bind(dik)
+    for _, name in ipairs(MOVES) do
+        if action == key_bindings[name] and key_state(dik) == 1 then fingers[dik] = true end
+    end
+end
+
+local function by_hand()
+    for _, name in ipairs(MOVES) do
+        if key_state(bind_to_dik(key_bindings[name])) == 1 then return true end
+    end
+    for dik in pairs(fingers) do
+        if key_state(dik) == 1 then return true end
+        fingers[dik] = nil
+    end
+    return false
+end
+
+-- the key that makes the game walk instead of run, if there is one that can be held
+local function walk_key()
+    if get_console_cmd(1, "g_walk_toggle") then return nil end
+    local dik = bind_to_dik(key_bindings.kACCEL)
+    return dik and dik ~= 0 and dik_to_bind(dik) == key_bindings.kACCEL and dik or nil
+end
+
+-- One frame of walking. x and z: the way there, to the right and ahead of the player; speed: a share of a walk
+local function walk(actor, x, z, share, state)
+    local function has(bits, of) return math.floor(state / bits) % (of or 2) ~= 0 end
+    local speed = actor:get_actor_walk_accel()
+    if speed <= 0 then return false end                                 -- another mod has stopped the player
+    -- a step like this is a quiet one. Where the game doesn't run anyway, the walk key would do something else
+    local slow = has(CROUCH) or has(LOOKOUT, 4) or axr_main.weapon_is_zoomed
+    local key = not slow and walk_key()
+    local runs = not (slow or key or has(WALK))
+    base, mine = speed, speed * share / (runs and math.max(1, actor:get_actor_run_coef()) or 1)
+    actor:set_actor_walk_accel(mine)
+    if key then level.hold_action(key) end
+    local part = 0.38 * math.sqrt(x * x + z * z)                        -- the sine of half of 45 degrees: the nearest of the eight
+    if math.abs(x) > part then level.hold_action(bind_to_dik(x < 0 and key_bindings.kL_STRAFE or key_bindings.kR_STRAFE)) end
+    if math.abs(z) > part then level.hold_action(bind_to_dik(z < 0 and key_bindings.kBACK or key_bindings.kFWD)) end
+    ours = COAST
+    return true
+end
+
+-- Once a frame, after restore(). side: how far the body is to the right, in cm; from start on the player steps out, and
+-- at full as far as far, in cm.
+function follow(actor, side, start, full, far, dt)
+    local by, state = math.abs(side), level.actor_moving_state()
+    if by > FAR then return let_go(actor, dt) end
+    most = far / 100
+    local to = (side < 0 and -1 or 1) * head_look_math.reach(by, start, full) * most
+    local at, yaw = actor:position(), actor:get_actor_direction().x
+    local x, z, rx, rz = at.x, at.z, math.cos(yaw), -math.sin(yaw)      -- where the player is, and what is to their right
+    local since = last or { x = x, z = z }
+    last = { x = x, z = z }
+
+    -- the player goes by themselves, or something else moves them: the shift there is counts as stepped out
+    local moves = state % 16 ~= 0 and ours <= 0
+    if by_hand() or moves or math.floor(state / CLIMB) % 2 ~= 0 then coast = COAST else coast = math.max(0, coast - dt) end
+    ours = math.max(0, ours - dt)
+    local off = spot and math.sqrt((spot.x + vx - x) ^ 2 + (spot.z + vz - z) ^ 2) or AWAY
+    if coast > 0 or off >= AWAY or (not going and math.abs(x - since.x) + math.abs(z - since.z) > 0.1) then
+        vx, vz, out, home, going = rx * to, rz * to, to, to == 0, false
+        spot, rest_x, rest_z, wall = { x = x - vx, z = z - vz }, nil, nil, nil
+        return
+    end
+
+    if math.abs(to - out) > FINE or (to == 0 or math.abs(to) == most) and to ~= out then
+        if wall and (to * wall.out <= 0 or rx * wall.rx + rz * wall.rz < TURNED) then wall = nil end
+        if wall then                                                    -- as far as it goes, and no more pushing
+            local part = math.min(1, to / wall.out)
+            vx, vz = wall.x * part, wall.z * part
+        elseif to * out < 0 or out == 0 then                                -- out of the middle
+            vx, vz = rx * to, rz * to
+        elseif math.abs(to) > math.abs(out) then                        -- farther out, to where the right is now
+            vx, vz = vx + rx * (to - out), vz + rz * (to - out)
+        else                                                            -- and back the way they came
+            vx, vz = vx * to / out, vz * to / out
+        end
+        if (math.abs(to) > math.abs(out)) ~= outward then outward, idle = not outward, 0 end    -- the other way: a wall there says nothing here
+        out = to
+        if out ~= 0 then home, rest_x = false, nil end
+    end
+    if home then
+        -- a step may end short of the corner, because of a wall or a quick turn back. It stays the corner, or a player who
+        -- peeks often creeps out from behind it. Only what moves the player from where they rest moves the corner too
+        if not rest_x or ours > 0 then rest_x, rest_z = x, z end
+        local dx, dz = x - rest_x, z - rest_z
+        if dx * dx + dz * dz > HOME * HOME then
+            spot.x, spot.z, rest_x, rest_z = spot.x + dx, spot.z + dz, x, z
+        end
+        return
+    end
+
+    local ex, ez = spot.x + vx - x, spot.z + vz - z
+    local left = math.sqrt(ex * ex + ez * ez)
+    local gx, gz = 0, 0                                                 -- how far the player will still glide
+    if dt > 0 then gx, gz = (x - since.x) / dt * GLIDE, (z - since.z) / dt * GLIDE end
+    local still = dt > 0 and gx * gx + gz * gz < (STILL * GLIDE) ^ 2
+    if not going then
+        if left > (out == 0 and HOME or OUT) then going, rolls, idle = true, false, 0 elseif out == 0 then home = true end
+    else
+        local mx, mz = x - since.x, z - since.z
+        local closer = (mx * ex + mz * ez) / math.max(left, 0.001)
+        local gets = closer > CREEPS * dt and (out == 0 or closer >= SLIDES * math.sqrt(mx * mx + mz * mz))
+        idle = (rolls or gets) and 0 or idle + dt
+    end
+    -- not before the player stands still: on slippery ground the end would be somewhere else
+    if going and (left < THERE and still or idle > STUCK) then
+        going = false
+        if out == 0 then home = true elseif left >= THERE then
+            vx, vz = x - spot.x, z - spot.z                             -- a wall: this is as far as it goes
+            wall = { x = vx, z = vz, out = out, rx = rx, rz = rz }
+        end
+    end
+    if not going then return end
+    if (ex - gx) * ex + (ez - gz) * ez <= 0 then rolls = true elseif still then rolls = false end
+    if rolls then return end                                            -- let go once, not a tap on the keys for every cm
+    local share = math.max(LEAST, math.min(1, left / SLOWS))
+    if not walk(actor, ex * rx + ez * rz, ez * rx - ex * rz, share, state) then idle = 0 end
+end
+
+-- how far out the player is asked to stand, as a share of the longest step, to the left below 0
+function stepping() return out / most end
+
+-- the same in m
+function reach() return out end
+
+-- is it this script that moves the player, or was it a moment ago
+function moving() return ours > 0 end

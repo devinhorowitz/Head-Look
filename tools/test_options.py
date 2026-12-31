@@ -8,6 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pretend_game import CORE, DISPLAY, OPTIONS, SCRIPTS, TEXTS, Game, check, near, run, source, strings, turned  # noqa: E402
 
 MUTANTS = {
+    "a lean takes too much tilt": (CORE, "lean_start = 10,", "lean_start = 14,"),
+    "looking to the side can't be turned off": (OPTIONS, 'slider("yaw_strength", 0, 600)', 'slider("yaw_strength", 25, 600)'),
     "a default outside its slider": (OPTIONS, 'slider("smooth", 0, 100)', 'slider("smooth", 50, 100)'),
     "an option without a row": (OPTIONS, '        check("shots"),\n', ""),
     "two rows for one option": (OPTIONS, '        check("demo"),\n', '        check("demo"),\n        check("on"),\n'),
@@ -47,9 +49,45 @@ def rows_and_defaults():
     check("every feel is on the list", listed == {"auto", "own", *core.FEELS.keys()}, listed)
     ranges = {r["id"]: (r["min"], r["max"]) for r in rows if r["type"] == "track"}
     for name, feel in core.FEELS.items():
-        check(name + " says everything", set(feel.keys()) == set(ranges) - {"aim_strength", "arms_down", "arms_left", "lean_start", "lean_full", "head_size", "head_x", "head_y"}, set(feel.keys()) ^ set(ranges))
+        check(name + " says everything", set(feel.keys()) == set(ranges) - {"aim_strength", "edge", "arms_down", "arms_left", "lean_start", "lean_full", "zoom_start", "zoom_full", "zoom_most", "zoom_back", "rise_strength", "rise_most", "step_start", "step_full", "step_far", "head_size", "head_x", "head_y"}, set(feel.keys()) ^ set(ranges))
         for k, v in feel.items():
             check("%s: %s is one the slider has" % (name, k), ranges[k][0] <= v <= ranges[k][1], v)
+
+
+def small_movements():
+    """For players who can move only a little: what the README promises about the ends of the sliders."""
+    _, _, rows = page()
+    ends = {r["id"]: (r["min"], r["max"]) for r in rows if r["type"] == "track"}
+    own = dict(feel="own", soft_center=ends["soft_center"][0], yaw_strength=ends["yaw_strength"][1], yaw_most=60, arms=False, step=True)
+    for name in ("lean", "zoom", "step"):
+        own[name + "_start"], own[name + "_full"] = ends[name + "_start"][0], ends[name + "_full"][0]
+
+    def moved(**head):
+        return Game(options=own).head(**head).run(2500)
+    check("10 degrees turn the view by 50", moved(yaw=10).look.view_yaw > 50, moved(yaw=10).look.view_yaw)
+    near("5 degrees are a full lean", moved(roll=5).w.lean, 45, 0.5)
+    near("5 cm are all of the zoom", moved(near=5).w.fov, 75 * 0.61, 0.1)
+    near("5 cm are the longest step", moved(side=5).w.x, 100.5, 0.065)
+
+
+def published_limits():
+    """docs/ACCESSIBILITY.md: what the published guidelines ask of the sliders and the defaults."""
+    _, _, rows = page()
+    ends = {r["id"]: (r["min"], r["def"], r["max"]) for r in rows if r["type"] == "track"}
+    for name in ("yaw_strength", "pitch_strength", "rise_strength", "lean_start", "lean_full", "zoom_start", "zoom_full", "step_start", "step_full", "step_far"):
+        low, usual, high = ends[name]
+        check(name + ": half as much and half as much again", low <= usual * 0.5 and high >= usual * 1.5, low, usual, high)
+    for name in ("yaw_strength", "pitch_strength", "roll_strength"):
+        check(name + ": each way can be turned off", ends[name][0] == 0, ends[name])
+    check("a lean begins within the 10 degrees that are easy on the neck", ends["lean_start"][1] <= 10, ends["lean_start"])
+    check("no lean needs more tilt than everyday life", ends["lean_full"][1] <= 21, ends["lean_full"])
+    for yaw in (30, -30):
+        g = Game(options={"arms": False}).head(yaw).run(2500)
+        check("nearly all of the turn with 30 degrees of the neck", abs(g.look.view_yaw) >= 60 * 0.9, g.look.view_yaw)
+    g = Game(options={"arms": False}).head(0, 20).run(2500)
+    check("most of the way up with 20", abs(g.look.view_pitch) >= 30 * 0.75, g.look.view_pitch)
+    g = Game(options=dict(feel="own", yaw_strength=0)).head(30).run(2000)
+    near("no strength, no turn", g.look.view_yaw, 0, 0.01)
 
 
 def texts():
@@ -95,7 +133,7 @@ def on_screen():
     g = Game().head(20).run(3000)
     check("nothing unless asked for", len(g.w.says) == 0 and "changes a second" not in g.log)
     g = Game(options={"show": True}).head(20, -10).run(3000)
-    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0 \| view R46 D14 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
+    want = r"Head Look: OpenTrack, \d+ changes a second, head R20 D10 0; body 0 0 0 cm \| view R46 D14 0, aim 0, gun x2\.27, shots at the gun \(borrowed\)"
     check("the values", re.fullmatch(want, g.w.says[len(g.w.says)]), g.w.says[len(g.w.says)])
     check("once a second in the log", 3 <= g.log.count("changes a second") <= 4, g.log.count("changes a second"))
     g = Game(options={"show": True}, tracker=False).run(1000)
@@ -125,4 +163,4 @@ def any_setting():
         check("the gun is at the aim", abs(side) < 0.2 and abs(up) < 0.2, side, up, o)
 
 
-run([rows_and_defaults, texts, without_mcm, takes_them_at_once, on_screen, any_setting], MUTANTS)
+run([published_limits, small_movements, rows_and_defaults, texts, without_mcm, takes_them_at_once, on_screen, any_setting], MUTANTS)

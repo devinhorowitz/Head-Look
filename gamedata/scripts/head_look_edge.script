@@ -1,0 +1,74 @@
+--[[
+    Head Look: what to believe at the edge of what the tracker sees. head_look.script asks it with each new pose.
+
+    An eye tracker sees a cone. A face that leaves it at the side is still found, but misread: with an Eye Tracker 5 the
+    turn goes from 15 degrees to the right to 5 to the left within the last 3 degrees of the cone, though nobody has
+    looked away. With a strong tilt it wanders too. Measured: docs/HOW-IT-WORKS.md.
+
+    So the nearer to that, the less of each change in the turn counts, and at the edge the view stays as it was. What
+    was left out is made up for gently once the face is well in sight again. In the middle nothing is changed at all.
+    The tilt and the place of the head are right out there too, so leaning, stepping and the zoom go on.
+]]
+
+local WIDE = 2                  -- degrees from where the edge begins to where no change counts
+local TILT, TILTED = 32, 42     -- the same for a tilt; a full lean needs 28
+local BACK = 0.3                -- seconds in which most of the rest is made up for
+local TURN, TURN_FREE = 400, 5         -- no head turns faster: degrees a second, and so many more at once
+local MOVE, MOVE_FREE = 150, 3          -- nor moves faster: cm
+local NEAREST, FARTHEST = 30, 150       -- cm: a tracker that says anything else doesn't count from itself
+
+local gap = { yaw = 0, pitch = 0 }      -- how far what is told is from what the tracker says
+local was = {}                          -- what it said before
+
+local sure = {}                         -- the last pose that could be true, and when that was
+
+function forget()
+    sure.at = nil
+    gap.yaw, gap.pitch, was.yaw, was.pitch = 0, 0, nil, nil
+end
+
+-- A single wrong reading is a jump that no head makes. The pose stays the last good one until the head could have got
+-- there, less than a tenth of a second for 40 degrees; by then a wrong reading is over, and a true one is only a little late.
+-- Returns whether the pose is the tracker's.
+function sane(pose, edge, now)
+    if sure.at and edge > 0 then
+        local t = (now - sure.at) / 1000
+        local function far(axis, most) return pose[axis] and sure[axis] and math.abs(pose[axis] - sure[axis]) > most end
+        local turn, move = TURN * t + TURN_FREE, MOVE * t + MOVE_FREE
+        if far("yaw", turn) or far("pitch", turn) or far("roll", turn) or far("side", move) or far("near", move) or far("up", move) then
+            pose.yaw, pose.pitch, pose.roll, pose.side, pose.near, pose.up = sure.yaw, sure.pitch, sure.roll, sure.side, sure.near, sure.up
+            return false
+        end
+    end
+    sure.yaw, sure.pitch, sure.roll, sure.side, sure.near, sure.up, sure.at = pose.yaw, pose.pitch, pose.roll, pose.side, pose.near, pose.up, now
+    return true
+end
+
+-- how much to believe the turn, from 0 to 1. side, away: where the face is from the tracker, in cm, if that is known
+function trust(side, away, tilt, edge)
+    if edge <= 0 then return 1 end
+    local much = 1 - head_look_math.reach(math.abs(tilt), TILT, TILTED)
+    if side and away and away > NEAREST and away < FARTHEST then
+        much = much * (1 - head_look_math.reach(math.deg(math.atan2(math.abs(side), away)), edge, edge + WIDE))
+    end
+    return head_look_math.smoothstep(much)
+end
+
+-- Changes the pose's turn to what should count. tilt: from how the player holds the head; edge: degrees from the
+-- tracker's middle at which it begins to misread, or 0 to believe everything.
+function follow(pose, tilt, edge, dt)
+    local much = trust(pose.side, pose.near and -pose.near, tilt, edge)
+    local rest = 1 - much * (1 - math.exp(-dt / BACK))
+    for axis, off in pairs(gap) do
+        local says = pose[axis]
+        off = off * rest - (1 - much) * (says - (was[axis] or says))
+        gap[axis], was[axis] = off, says
+        pose[axis] = says + off
+    end
+end
+
+-- The center key: the pose is what the tracker says again, and that is the new center.
+function settle(pose)
+    pose.yaw, pose.pitch = pose.yaw - gap.yaw, pose.pitch - gap.pitch
+    gap.yaw, gap.pitch = 0, 0
+end

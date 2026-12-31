@@ -9,6 +9,7 @@ a broken copy of the scripts, and must fail: tools/mutants.py does that for all 
 """
 import ctypes
 import math
+import struct
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -21,10 +22,10 @@ from lua_jit import L  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 GAMEDATA = os.path.join(ROOT, "gamedata")
-NAMES = ("head_look", "head_look_camera", "head_look_compat", "head_look_demo", "head_look_display", "head_look_freetrack",
-         "head_look_head", "head_look_lamp", "head_look_lean", "head_look_math", "head_look_mcm")
+NAMES = ("head_look", "head_look_body", "head_look_camera", "head_look_compat", "head_look_demo", "head_look_display", "head_look_edge", "head_look_freetrack",
+         "head_look_head", "head_look_lamp", "head_look_lean", "head_look_math", "head_look_mcm", "head_look_rise", "head_look_step", "head_look_zoom")
 SCRIPTS = {name: "scripts/%s.script" % name for name in NAMES}
-CORE, CAMERA, COMPAT, DEMO, DISPLAY, READER, HEAD, LAMP, LEAN, MATH, OPTIONS = (SCRIPTS[n] for n in NAMES)
+CORE, BODY, CAMERA, COMPAT, DEMO, DISPLAY, EDGE, READER, HEAD, LAMP, LEAN, MATH, OPTIONS, RISE, STEP, ZOOM = (SCRIPTS[n] for n in NAMES)
 TEXTS = {lang: "configs/text/%s/st_head_look.xml" % lang for lang in ("eng", "rus")}
 
 mutant = None                   # (file, text, replacement) while a broken copy is tested
@@ -45,12 +46,11 @@ def strings(lang="eng"):
 
 
 def turns():
-    """The mod's camera turns, read from its files the way the engine does: file -> pitch, heading, bank."""
+    """The mod's camera turns, read from its files the way the engine does: file -> pitch, heading, bank, and the way it moves the camera."""
     out = {}
     for name in make_turns.TURNS:
         v = make_turns.read(open(make_turns.path(name), "rb").read())
-        assert v[:3] == [0, 0, 0], "a turn that also moves the camera"
-        out["head_look\\%s.anm" % name] = (v[make_turns.PITCH], v[make_turns.HEADING], v[make_turns.BANK])
+        out["head_look\\%s.anm" % name] = (v[make_turns.PITCH], v[make_turns.HEADING], v[make_turns.BANK], *v[:3])
     return out
 
 
@@ -64,7 +64,8 @@ class Game:
         w.options = self.lua.table_from({"head_look/" + k: v for k, v in (options or {}).items()})
         w.pictures = self.lua.table_from({"ui\\head_look\\" + f[:-4]: True for f in os.listdir(os.path.join(GAMEDATA, "textures", "ui", "head_look"))})
         self.memory = ctypes.create_string_buffer(fake_tracker.SIZE)
-        self.count, self.pose, self.sends = 0, dict(yaw=0, pitch=0, roll=0), tracker
+        self.count, self.sends = 0, tracker
+        self.head()
         w.tracker = self._send
         if tracker:
             self.connect()
@@ -73,12 +74,20 @@ class Game:
         for name, file in SCRIPTS.items():
             w.load(name, source(file))
         w.begin(self.lua.table_from(sorted(NAMES)))
-        self.run(600)
+        self.run(1700)                                      # by then the mod knows how the player sits
 
-    def _send(self, now):
+    def _send(self, now_ms):
         if self.sends:                                      # OpenTrack: about 250 a second
             self.count += 4
-            ctypes.memmove(self.memory, fake_tracker.heap(self.count, **self.pose), fake_tracker.SIZE)
+            if not self.lost:
+                self.noise = -self.noise                    # a tracker's values are never the same twice
+            now, zero = dict(self.pose, x=self.pose.get("x", 0) + self.noise), dict(yaw=9, pitch=-5, roll=2, x=40, y=40, z=40)
+            gone, self.sent = now_ms - self.sent, now_ms
+            self.drift = max(0, min(1, self.drift + (gone if self.blind else -gone) / self.glides))         # OpenTrack smooths: 0.15 s there, and back
+            for k in zero:
+                now[k] = now.get(k, 0) + (zero[k] - now.get(k, 0)) * self.drift
+            data = fake_tracker.heap(self.count, **now, blind=True) if self.blind else self.half(now)
+            ctypes.memmove(self.memory, data, fake_tracker.SIZE)
 
     def connect(self):
         """OpenTrack starts."""
@@ -91,8 +100,24 @@ class Game:
         self.sends = False
         return self
 
-    def head(self, yaw=0, pitch=0, roll=0):
-        self.pose = dict(yaw=yaw, pitch=pitch, roll=roll)
+    def half(self, now):
+        """The face is seen: the tracker's own values are right at once, OpenTrack's a little later."""
+        v = list(struct.unpack(fake_tracker.LAYOUT, fake_tracker.heap(self.count, **now)))
+        if self.drift > 0:
+            v[9:15] = struct.unpack(fake_tracker.LAYOUT, fake_tracker.heap(0, **{**self.pose, "x": self.pose.get("x", 0) + self.noise}))[9:15]
+        return struct.pack(fake_tracker.LAYOUT, *v)
+
+    glides = 150                                            # ms; farther turns took it 240 (2026-12-31)
+    blind, drift, sent = False, 0, 0                                 # blind: no face either, and the tracker says zero for everything, as an Eye Tracker 5 does
+    noise, lost = 1e-4, False                               # lost: the tracker doesn't see the face, and OpenTrack repeats itself
+
+    def head(self, yaw=0, pitch=0, roll=0, side=0, near=0, up=0):
+        """side, near, up: where the body is, in cm. The face is 14 cm above and 10 cm ahead of where the neck turns, and moves with it."""
+        y, p, r = (math.radians(a) for a in (yaw, pitch, roll))
+        x = side + 10 * math.sin(y) * math.cos(p) + 14 * math.sin(r) * math.cos(p)
+        z = near + 10 * (math.cos(y) * math.cos(p) - 1) - 14 * math.sin(p)
+        h = up + 14 * (math.cos(r) * math.cos(p) - 1)
+        self.pose = dict(yaw=yaw, pitch=pitch, roll=roll, x=x, y=h + 5, z=z - 60)        # the screen is 60 cm away
         return self
 
     def option(self, **changed):

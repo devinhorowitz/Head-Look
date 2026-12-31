@@ -8,7 +8,7 @@ import make_pictures  # noqa: E402
 from pretend_game import COMPAT, CORE, HEAD, Game, check, near, run, turned  # noqa: E402
 
 MUTANTS = {
-    "turns the wrong way": (HEAD, "return x * cy + z * sy, y, z * cy - x * sy", "return x * cy - z * sy, y, z * cy + x * sy"),
+    "turns the wrong way": (HEAD, "return x * cy + z * sy + at_x, y + at_y, z * cy - x * sy", "return x * cy - z * sy + at_x, y + at_y, z * cy + x * sy"),
     "a speck on the nose": (HEAD, "(l / unit - 0.15) / 0.2", "1"),
     "nods the wrong way": (HEAD, "y, z = y * cp + z * sp, z * cp - y * sp", "y, z = y * cp - z * sp, z * cp + y * sp"),
     "tilts the wrong way": (HEAD, "x, y = x * cr + y * sr, y * cr - x * sr", "x, y = x * cr - y * sr, y * cr + x * sr"),
@@ -25,6 +25,14 @@ MUTANTS = {
     "an error in the picture stops the view": (CORE, "local ok, err = pcall(head_look_head.draw, ...)", "local ok, err = true, head_look_head.draw(...)"),
     "tries again and again": (CORE, "    no_head = true\n", ""),
     "the option does nothing": (CORE, "if s.head and s.on then", "if s.on then"),
+    "glides the wrong way": (HEAD, "z * sy + at_x, y + at_y,", "z * sy - at_x, y + at_y,"),
+    "goes away when you lean in": (HEAD, "z * cy - x * sy + at_z", "z * cy - x * sy - at_z"),
+    "glides out of its place": (HEAD, "return most * x / sqrt(1 + x * x)", "return most * x"),
+    "the light moves with it": (HEAD, "x, y, z = x - at_x, y - at_y, z - at_z ", ""),
+    "sinks when it should rise": (HEAD, "y + at_y,", "y - at_y,"),
+    "the arrow in front of the head": (HEAD, ">= 2 * at_z", ">= 0"),
+    "A for a step to the right": (COMPAT, "max(0, -step) * full, max(0, step) * full", "max(0, step) * full, max(0, -step) * full"),
+    "a lean stays on the keys": (COMPAT, "= depths, nil, nil, nil, nil", "= depths, with.lean_left, with.lean_right, with.left, with.right"),
     "Q for a lean to the right": (COMPAT, "max(0, -lean) * full, max(0, lean) * full", "max(0, lean) * full, max(0, -lean) * full"),
     "past the mark": (COMPAT, "local full = type(s) == \"table\" and tonumber(s.full) or 1", "local full = 1"),
     "the other keys are lost": (COMPAT, "return mine[part]", "return 0"),
@@ -75,6 +83,48 @@ def like_a_mirror():
             near("all of it", math.degrees(math.atan2(-x[1], x[0])), 30 * way, 1.5)
     g = Game(options={"lean": False, "invert_yaw": True}).head(yaw=30).run(2500)
     check("swapped as the view is", seen(g)[1]["Y"][0] < (disc(g)[0] + disc(g)[2]) / 2)
+
+
+def glides():
+    """Shift to the right, and the head goes to the right of the screen; lean in, and it comes toward the player."""
+    def at(**head):
+        g = Game(options={"lean": False, "zoom": False}).head(**head).run(2500)
+        x0, y0, x1, y1 = disc(g)
+        letters, unit = seen(g)[1], (y1 - y0) / 190 * 50
+        spots = [corners(i) for i in seen(g)[0] if i["texture"] == "disc"][1:]
+        check("one spot on the floor", len(spots) == 1, len(spots))
+        x, y = [sum(c[i] for c in spots[0]) / 4 for i in (0, 1)]
+        parts = [c for i in seen(g)[0] if i["texture"] in ("left", "right") for c in corners(i)]
+        inside = all(0 <= c[0] <= 2560 and 0 <= c[1] <= 1440 for c in parts)
+        return {"z": (letters["Z"][0] - (x0 + x1) / 2) / unit, "high": ((y0 + y1) / 2 - letters["Z"][1]) / unit,
+                "spot": ((x - (x0 + x1) / 2) / unit, (y - (y0 + y1) / 2) / unit), "inside": inside}
+    rest = at()
+    near("in the middle", rest["z"], 0, 0.01)
+    for way in (1, -1):
+        seen_at = [at(side=cm * way)["z"] * way for cm in (3, 8, 16, 60)]
+        check("the further the further", all(b > a + 0.05 for a, b in zip([0] + seen_at, seen_at)), seen_at)
+        check("but it stays in its place", seen_at[3] < 1.15 and seen_at[1] > 0.6, seen_at)
+        near("the spot under it", at(side=8 * way)["spot"][0], at(side=8 * way)["z"], 0.05)
+        near("a turn isn't a shift", at(yaw=30 * way)["spot"][0], 0, 0.01)
+    into = [at(near=cm) for cm in (-15, 0, 5, 10, 18, 40)]
+    check("larger, the nearer", all(b["high"] > a["high"] + 0.03 for a, b in zip(into, into[1:])), [i["high"] for i in into])
+    check("and forward along the floor", all(b["spot"][1] > a["spot"][1] + 0.03 for a, b in zip(into, into[1:])), [i["spot"] for i in into])
+    check("a third larger at most, nearly", 1.2 < into[4]["high"] / rest["high"] < 1.4, into[4]["high"] / rest["high"])
+
+    high = [at(up=cm)["high"] for cm in (-30, -6, -2, 0, 2, 6, 30)]
+    check("the higher the higher", all(b > a + 0.01 for a, b in zip(high, high[1:])), high)
+    check("but not far", high[6] - high[0] < 0.75, high)
+    near("the spot stays on the floor", at(up=8)["spot"][1], rest["spot"][1], 0.01)
+
+    def drawn(cm):
+        """How bright the head is, and how many arrows are behind it."""
+        g = Game(options={"lean": False, "zoom": False}).head(30, near=cm).run(2500)
+        items = [(i["texture"], tuple(i["color"].values())) for i in seen(g)[0]]
+        skin = [n for n, (_, c) in enumerate(items) if c[3] - c[1] > 7]
+        return sum(items[n][1][1] for n in skin) / len(skin), sum(t == "white" and c[0] > 100 for t, c in items[:skin[0]])
+    near("the light stays where it is", drawn(18)[0], drawn(0)[0], 6)
+    check("and the same arrows are behind it", drawn(18)[1] == drawn(0)[1] == drawn(-15)[1] > 0, drawn(18), drawn(0), drawn(-15))
+    check("always on the screen", all(at(side=s, near=n, up=u)["inside"] for s in (-40, 40) for n in (-20, 40) for u in (-30, 30)))
 
 
 def whole():
@@ -145,16 +195,17 @@ HALL = """
     hall = {}
     hall_keys_display = { draw = function(depths, down, frame, goes, s, found, values)
         hall.left, hall.right, hall.forward, hall.line = depths.lean_left, depths.lean_right, depths.forward, values
+        hall.a, hall.d = depths.left, depths.right
     end }
     RegisterScriptCallback("actor_on_update", function()
-        hall_keys_display.draw({ lean_left = 0, lean_right = 0, forward = 0.4 }, {}, 1, 2.5, { full = 0.85 }, true, "text")
+        hall_keys_display.draw({ lean_left = 0, lean_right = 0, forward = 0.4, left = 0.1, right = 0.2 }, {}, 1, 2.5, { full = 0.85 }, true, "text")
     end)
 """
 
 
 def leans_on_the_keys():
     """Hall Effect Keys shows how far the head leans, as if Q or E were down that far."""
-    g = Game(setup=HALL).run(500)
+    g = Game(options={"lean_start": 12, "lean_full": 28}, setup=HALL).run(500)
     hall = g.lua.globals().hall
     check("upright: as that mod has it", (hall.left, hall.right, hall.forward, hall.line) == (0, 0, 0.4, "text"), hall.left, hall.right, hall.forward, hall.line)
     share = (20 - 9.6) / (28 - 9.6)
@@ -168,4 +219,27 @@ def leans_on_the_keys():
     check("and back", hall.left == 0 and hall.right == 0)
 
 
-run([like_a_mirror, whole, comes_and_goes, an_error_stays_there, leans_on_the_keys], MUTANTS)
+def steps_on_the_keys():
+    """And how far out the body has the player stand, as if A or D were down that far."""
+    g = Game(options={"step": True}, setup=HALL).run(500)
+    hall = g.lua.globals().hall
+    check("still: as that mod has it", (hall.a, hall.d) == (0.1, 0.2), hall.a, hall.d)
+    for way, on, off in ((1, "d", "a"), (-1, "a", "d")):
+        seen_at = []
+        for cm in (8, 12, 25):
+            g.head(side=cm * way).run(1500)
+            seen_at.append(hall[on])
+            check("only that key", hall[off] == 0 and (hall.left, hall.right, hall.forward) == (0, 0, 0.4), hall[off], hall.left, hall.right)
+        check("the farther the more", 0.1 < seen_at[0] < seen_at[1] < seen_at[2], seen_at)
+        near("the longest step is at the mark", seen_at[2], 0.85, 0.001)
+        g.run(3000)
+        near("for as long as the player stands there", hall[on], 0.85, 0.001)
+    g.head(roll=35, side=-25).run(1500)
+    check("both at once", hall.a > 0.8 and hall.right > 0.8 and hall.d == 0 and hall.left == 0, hall.a, hall.right)
+    g.head(roll=35).run(1500)
+    check("the lean alone", (hall.a, hall.d) == (0.1, 0.2) and hall.right > 0.8, hall.a, hall.d)
+    g.head().run(1500)
+    check("and back", (hall.a, hall.d, hall.left, hall.right) == (0.1, 0.2, 0, 0))
+
+
+run([like_a_mirror, glides, whole, comes_and_goes, an_error_stays_there, leans_on_the_keys, steps_on_the_keys], MUTANTS)

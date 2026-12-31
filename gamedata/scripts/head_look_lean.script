@@ -131,7 +131,8 @@ end
 -- doesn't begin. One that is there already goes on, also after a sprint.
 local function running()
     local state = level.actor_moving_state()
-    return state % 16 ~= 0 and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)
+    -- (a step to the side that the body makes is none)
+    return state % 16 ~= 0 and not head_look_step.moving() and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)
 end
 
 -- Once a frame. tilt: of the head, in degrees; from start on it leans, and at most all the way.

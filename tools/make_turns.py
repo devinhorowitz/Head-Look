@@ -1,5 +1,5 @@
-"""Writes the three camera turns in gamedata/anims/head_look: one of 0.1 radians to the right, one up and
-one that tilts to the right. Each holds still from its first moment and never ends.
+"""Writes the camera turns in gamedata/anims/head_look: one of 0.1 radians to the right, one up and one that
+tilts to the right; and two that move it by 0.1 meters, up and ahead. Each holds still from its first moment and never ends.
 
     python tools/make_turns.py            write them
     python tools/make_turns.py --check    only see whether the files are what this would write
@@ -15,9 +15,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER = os.path.join(os.path.dirname(HERE), "gamedata", "anims", "head_look")
-ANGLE = 0.1
-HEADING, PITCH, BANK = 3, 4, 5
-TURNS = {"yaw": (HEADING, ANGLE), "pitch": (PITCH, -ANGLE), "roll": (BANK, -ANGLE)}
+ANGLE, METERS = 0.1, 0.1
+X, Y, Z, HEADING, PITCH, BANK = range(6)
+TURNS = {"yaw": (HEADING, ANGLE), "pitch": (PITCH, -ANGLE), "roll": (BANK, -ANGLE), "rise": (Y, METERS), "ahead": (Z, METERS)}
 CHUNK, VERSION, CONSTANT, STEPPED = 0x1100, 5, 1, 4
 
 
@@ -27,9 +27,9 @@ def curve(value):
 
 
 def turn(name):
-    channel, angle = TURNS[name]
+    channel, value = TURNS[name]
     body = ("head_look_" + name).encode() + b"\0" + struct.pack("<iifH", 0, 30, 30.0, VERSION)
-    body += b"".join(curve(angle if i == channel else 0.0) for i in range(6))
+    body += b"".join(curve(value if i == channel else 0.0) for i in range(6))
     return struct.pack("<II", CHUNK, len(body)) + body
 
 

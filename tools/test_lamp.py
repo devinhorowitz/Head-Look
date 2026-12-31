@@ -19,7 +19,7 @@ MUTANTS = {
     "the other lamp's light": (LAMP, "id ~= hidden", "false"),
     "everybody's lamp, not the player's": (LAMP, 'section .. "_actor"', 'section .. "_nobody"'),
     "degrees for radians": (LAMP, "math.rad(number(", "(number("),
-    "stays after death": (CORE, "head_look_lamp.let_go(db.actor) head_look_camera.remove()", "head_look_camera.remove()"),
+    "stays after death": (CORE, "head_look_lamp.let_go(db.actor) head_look_zoom.give_back()", "head_look_zoom.give_back()"),
     "stays on the last level": (CORE, "    head_look_lamp.let_go()\n", ""),
     "an error in the lamp stops the view": (CORE, "local ok, err = pcall(head_look_lamp.follow, ...)", "local ok, err = true, head_look_lamp.follow(...)"),
 }

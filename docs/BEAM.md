@@ -87,7 +87,7 @@ loaded, a table handed to Head Look. It needs no change to the engine.
 | From | For whom | But |
 |---|---|---|
 | The SDK, from Eyeware's site | Everyone, if the terms allow it: see Rules | Each player accepts the SDK's terms and copies a file by hand |
-| OpenTrack, whose input for Beam is built with the SDK | Players with a 64-bit OpenTrack that has it | In OpenTrack's code since December 2026, for 64-bit only. The newest release, 2026.1.0 of December 2025, is older, and its Windows downloads are 32-bit |
+| OpenTrack, whose input for Beam is built with the SDK | Players with a 64-bit OpenTrack that has it | In OpenTrack's code since December 2026, for 64-bit only. The newest release, 2026.1.0 of December 2025, is older. Its Windows downloads are named win32, but the copy Devin uses is 64-bit |
 | Beam's own installation | Not known | Beam brings the real code. Whether the loader is there too wasn't found out |
 | Head Look's download | Everyone | Only with Eyeware's written consent: see Rules |
 

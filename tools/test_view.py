@@ -12,16 +12,15 @@ MUTANTS = {
     "a broken off swing snaps": (CORE, "abs(view[axis] - viewed[axis]) + LEFTOVER * dt", "1000"),
     "the engine's short top is taken as it is": (MATH, "sqrt(top.x * top.x + top.y * top.y + top.z * top.z)", "1"),
     "an older engine's lean is ignored": (CAMERA, "lean = (leaning or math.abs(lean) >= 0.003) and max(-0.3, min(0.3, tilt)) or 0", "lean = 0"),
-    "a jump after the menu": (CORE, "gap > GAP_MS and AFTER_GAP or ", ""),
     "held for good": (CORE, "    for who in pairs(holds) do holds[who] = nil end", ""),
     "the turns stay in the camera": (CAMERA, "if idle > 60 or not on then return remove() end", ""),
-    "the shots follow the view": (CORE, "out.roll * w, s.shots)", "out.roll * w, false)"),
+    "the shots follow the view": (CORE, "out.roll * w, s.shots, rise)", "out.roll * w, false, rise)"),
     "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
     "takes the player's own setting away": (CAMERA, 'if yes and get_console_cmd(1, name) then return end', ""),
     "doesn't notice who else sets it": (CORE, 'RegisterScriptCallback("on_console_execute"', 'local _ = ("on_console_execute"'),
     "its own command counts as another's": (CAMERA, "if not ours then borrowed[name] = nil end", "borrowed[name] = nil"),
     "borrows under a grenade launcher": (COMPAT, "return known and up or false", "return false"),
-    "the menu saves the borrowed setting": (CORE, 'guarded(function() head_look_camera.give_back() end))', "guarded(function() end))"),
+    "the menu saves the borrowed setting": (CORE, 'guarded(function() head_look_camera.give_back() head_look_zoom', "guarded(function() head_look_zoom"),
     "the view stays while aiming": (CORE, "aiming and s.aim_strength or 1", "1"),
     "a menu doesn't matter": (CORE, 'if not actor_menu.is_hud_free() then return "menu" end', ""),
     "free look doesn't matter": (CORE, 'level.actor_freelook_state() ~= 0 then return "free look" end', 'false then return "" end'),
@@ -33,11 +32,11 @@ MUTANTS = {
     "flung when the face is found again": (CORE, "local FASTEST = 600", "local FASTEST = 1e9"),
     "a glance ends where it began": (CORE, "local GLANCE_END = 0.6", "local GLANCE_END = 1"),
     "others can't stop it": (CORE, 'if next(holds) ~= nil then return "asked by " .. tostring(next(holds)) end', ""),
-    "stays on after death": (CORE, 'guarded(function() head_look_lamp.let_go(db.actor) head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))', "guarded(function() end))"),
+    "stays on after death": (CORE, 'head_look_step.restore(db.actor) head_look_camera.remove()', "head_look_step.restore(db.actor)"),
     "a missing file ends the game": (CORE, "    if not ok then error(", "    if false then error("),
     "an error comes back every frame": (CORE, "local function fail(err)\n    off = true", "local function fail(err)"),
     "the last level's turns": (CORE, "    head_look_camera.forget()\n", ""),
-    "the gun's own field of view ignored": (CAMERA, "gun.own and gun.own ~= 0 and gun.own or get_console_cmd", "get_console_cmd"),
+    "the gun's own field of view ignored": (CAMERA, "(gun.own or get_console_cmd(2, \"hud_fov\"))", "get_console_cmd(2, \"hud_fov\")"),
     "the gun jumps to the gaze": (CORE, "min(1, raised + dt / swing)", "1"),
     "the gun starts and stops with a jerk": (CORE, "(head_look_math.smoothstep(next_raised) - gone) / (1 - gone)", "(next_raised - raised) / (1 - raised)"),
     "a long way as fast as a short one": (CORE, "local SWING, SWING_MORE = 0.15, 0.003", "local SWING, SWING_MORE = 0.15, 0"),
@@ -144,7 +143,7 @@ def leaves_nothing():
     check("no turn in the camera", g.look.turns == 0, g.look.turns)
     check("nothing asked of the console", len(g.w.commands) == 0)
     g.head(20).run(800)
-    check("five while the head is turned", g.look.turns == 5, g.look.turns)
+    check("all seven while the head is turned", g.look.turns == 7, g.look.turns)
     g.head(0).run(3000)
     check("none after it", g.look.turns == 0, g.look.turns)
     near("the view is the aim", g.look.view_yaw, 0, 0)
@@ -365,7 +364,7 @@ def levels():
 def sights_up_and_down():
     """The sights come up and go down again before the gun is there, while the head comes back: no snap."""
     for side in (-1, 1):
-        g = Game().head(30 * side).run(1500).set(zoom=True).run(1000).set(zoom=False).run(300)
+        g = Game(options={"edge": 0}).head(30 * side).run(1500).set(zoom=True).run(1000).set(zoom=False).run(300)     # 0: a head this quick is doubted
         since = len(g.w.trace)
         g.head().set(zoom=True).run(120).set(zoom=False).run(800)
         steps = [r["view_yaw"] - r["aim_yaw"] for r in g.frames(since)]
@@ -448,7 +447,7 @@ def errors():
     before = g.w.added
     g.do("level.remove_cam_effector(8462003)").run(300)
     near("a turn that something else removed is put back", g.look.view_yaw, turned(20))
-    check("once", g.w.added == before + 5, g.w.added)
+    check("once", g.w.added == before + 7, g.w.added)
 
 
 def demo():

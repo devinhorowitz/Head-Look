@@ -88,6 +88,13 @@ function sights(actor)
     return known and kind or 0
 end
 
+-- What GAMMA's Free Zoom leaves of the field of view while its button is down, or 1. (Kute's rewrite and the version in
+-- 3DSS for GAMMA tell; the older ones don't, and there both zooms add up.)
+function focus()
+    if not find("Free_ZoomV2_mcm", "freezooming") then return 1 end
+    return max(0.1, math.min(1, tonumber(find("Free_ZoomV2_mcm", "free_zoom_mult")) or 1))
+end
+
 -- Is electricity in the air? Then item_device.script lets the lamps flicker, and the headlamp is left to it.
 function flickers()
     return find("level_environment", "get_light_flicker") and level_environment.get_light_flicker() or false
@@ -99,7 +106,8 @@ function leans_itself()
 end
 
 -- Hall Effect Keys shows on screen how far each key is down. A lean by the head presses Q or E without a finger,
--- so its picture gets that lean as the key's depth: a full one is what that mod's settings call all the way down.
+-- so its picture gets that lean as the key's depth: a full one is what that mod's settings call all the way down. A step by
+-- the body is shown the same way on A or D, for as long as the player stands out there.
 local shows = false
 function show_leans()
     local draw = not shows and find("hall_keys_display", "draw")
@@ -108,10 +116,12 @@ function show_leans()
     local mine, with = nil, {}
     setmetatable(with, { __index = function(_, part) return mine[part] end })
     hall_keys_display.draw = function(depths, down, frame, goes, s, ...)
-        local lean = head_look_lean.leaning()
-        if lean ~= 0 then
+        local lean, step = head_look_lean.leaning(), head_look_step.stepping()
+        if lean ~= 0 or step ~= 0 then
             local full = type(s) == "table" and tonumber(s.full) or 1
-            mine, with.lean_left, with.lean_right = depths, max(0, -lean) * full, max(0, lean) * full
+            mine, with.lean_left, with.lean_right, with.left, with.right = depths, nil, nil, nil, nil
+            if lean ~= 0 then with.lean_left, with.lean_right = max(0, -lean) * full, max(0, lean) * full end
+            if step ~= 0 then with.left, with.right = max(0, -step) * full, max(0, step) * full end
             depths = with
         end
         return draw(depths, down, frame, goes, s, ...)

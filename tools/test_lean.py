@@ -3,7 +3,12 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, COMPAT, CORE, LEAN, MATH, Game, check, near, run, turned  # noqa: E402
+from pretend_game import CAMERA, COMPAT, CORE, LEAN, MATH, Game as Any, check, near, run, turned  # noqa: E402
+
+
+def Game(options=None, **more):
+    """How a lean works, at angles that aren't the defaults: 12 and 28 degrees. new_angles() tries the defaults."""
+    return Any(options={"lean_start": 12, "lean_full": 28, **(options or {})}, **more)
 
 MUTANTS = {
     "a second pressed() takes the other mod's number": (LEAN, "    full, side = nil, 0\nend", "    side = 0\nend"),
@@ -30,7 +35,7 @@ MUTANTS = {
     "a tilt stops a run": (LEAN, " or asked == 0 and again == 0 and running()", ""),
     "a lean ends as the player walks off": (LEAN, "asked == 0 and again == 0 and running()", "running()"),
     "walking is running": (LEAN, "and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)", ""),
-    "a lean stops a sprint": (CORE, "not head_look_lean.makes_way(head.roll, s.lean_start, now) and", ""),
+    "a lean stops a sprint": (CORE, "not head_look_lean.makes_way(tilt, s.lean_start, now) and", ""),
     "the lost wish stays lost": (LEAN, "            level.press_action(key)\n", ""),
     "pressed twice for one sprint": (LEAN, "not dash.asked and", ""),
     "a finger stops a sprint": (LEAN, "return not (dash and", "return not (false and"),
@@ -122,6 +127,19 @@ def by_the_head():
     near("both at once: the lean", g.w.lean, 45, 0.5)
     near("the turn", g.look.view_yaw, turned(15))
     near("and the gun", g.look.gun_yaw, 0, 0.1)
+
+
+def new_angles():
+    """As the options come: nothing at 9 degrees, how far a head drifts by itself, and all of the lean at 20."""
+    near("drifting", Any().head(0, 0, 9).run(1500).w.lean, 0, 0)
+    for side in (1, -1):
+        near("half way", Any().head(0, 0, 14 * side).run(1500).w.lean, side * 45 * (14 - 8) / (20 - 8), 1)
+        near("all of it", Any().head(0, 0, 20 * side).run(1500).w.lean, side * 45, 0.5)
+    g = Any().head(0, 0, 11).run(1500)
+    since = len(g.w.trace)
+    for i in range(20):
+        g.head(0, 0, 10.4 if i % 2 else 9).run(150)
+    check("no flutter", all(f["lean"] != 0 for f in g.frames(since)))
 
 
 def ends_gently():
@@ -314,18 +332,18 @@ def beside_the_keys():
 
 def keys_before_the_update():
     """The same with the engine's rarer order (mt_schedulerRT 1), where the keys come before the player's update."""
-    play, made = Game.__init__, []
+    play, made = Any.__init__, []
 
     def keys_first(self, *a, **k):
         k["setup"] = "W.keys_first = true " + (k.get("setup") or "")
         made.append(play(self, *a, **k))
-    Game.__init__ = keys_first
+    Any.__init__ = keys_first
     try:
         for test in (by_the_head, ends_gently, second_keys, for_the_other_mod, not_while_running, a_sprint_wins, beside_the_keys):
             test()
     finally:
-        Game.__init__ = play
+        Any.__init__ = play
     check("the games were played so", len(made) > 10)
 
 
-run([view_stays, aims_round_a_corner, by_the_head, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, a_sprint_wins, not_always, beside_the_keys, keys_before_the_update], MUTANTS)
+run([view_stays, aims_round_a_corner, by_the_head, new_angles, ends_gently, toggled_keys, second_keys, for_the_other_mod, not_while_running, a_sprint_wins, not_always, beside_the_keys, keys_before_the_update], MUTANTS)

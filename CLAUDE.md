@@ -27,8 +27,10 @@ leaning work. Of the bodycam mods, only the engine of Bodycam 0.4.2 has been tri
 - **`g_aimpos` is borrowed.** The crosshair may change its look while the head is turned. If the game crashes in that
   moment, the setting is lost only if the game had saved its settings just then, which it does from its menu.
 - **Scopes**, above all 3D ones, if some of the turn is left while aiming (off by default).
-- **The gun's field of view** may differ from what `gun_fov` works out: near walls, with some guns, in some modpacks.
+- **The gun's field of view** may differ from what `gun_fov` works out: with some guns, in some modpacks, near walls with `g_nearwall_trace 1`.
   Then the gun drifts from the aim while the head turns. Compare with `CHudItem::GetBaseHudFov` in the engine.
+- **The height moves the camera itself** by up to 6 cm (`head_look_rise.script`). Read in the engine's code and tried in the pretend game. If a
+  sight is off or something near clips while sitting up, look there first.
 - **Two smoothings**, OpenTrack's and ours, add up to delay.
 - **A turn over about 40 degrees** takes the gun off the screen. That is right, but may feel odd.
 
@@ -37,6 +39,7 @@ leaning work. Of the bodycam mods, only the engine of Bodycam 0.4.2 has been tri
 - [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md): the scripts, the turn, and why it isn't free look. Read it before you change
   `head_look_camera.script` or `head_look_math.script`.
 - [docs/BODYCAM.md](docs/BODYCAM.md): what the bodycam mods do, with sources.
+- [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md): the published guidelines behind the ends of the sliders. Read it before you change one.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what could come next.
 - [docs/BEAM.md](docs/BEAM.md): a plan for looking with the eyes, through Beam Eye Tracker. Not built, and not to be built
   before Devin says so.

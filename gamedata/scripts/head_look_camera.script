@@ -2,7 +2,7 @@
     Head Look: turns the view and leaves the gun on the aim. head_look.script says how far.
 
     It lays five small turns over the game's camera (head_look_math.script explains why five) and sets
-    their strengths before every frame. The camera underneath stays the player's own: the mouse turns it
+    their strengths before every frame. Two more take it up and down with the player's head (lift). The camera underneath stays the player's own: the mouse turns it
     as always, the body walks where it points, and the game's head bob, recoil and bodycam engines keep
     working, because each of them lays its part over the same camera.
 
@@ -12,9 +12,11 @@
 
 local max, min, rad, deg = math.max, math.min, math.rad, math.deg
 
--- In the order the engine applies them. The files each hold one turn of 0.1 radians that never ends;
+-- In the order the engine applies them. The files each hold one turn of 0.1 radians, or a way of 0.1 meters, that never ends;
 -- tools/make_turns.py writes them. The numbers only have to be free: the game's own begin at 10000.
 local TURNS = {
+    { id = 8462006, file = "head_look\\rise.anm", gun = true },
+    { id = 8462007, file = "head_look\\ahead.anm", gun = true },
     { id = 8462001, file = "head_look\\yaw.anm", gun = true },
     { id = 8462002, file = "head_look\\pitch.anm", gun = true },
     { id = 8462003, file = "head_look\\yaw.anm", gun = false },
@@ -22,6 +24,7 @@ local TURNS = {
     { id = 8462005, file = "head_look\\roll.anm", gun = false },
 }
 local ONE = math.sin(0.1)       -- what strength 1 of a file is worth
+local ONE_WAY = 0.1             -- m: and of one that moves
 local NONE = 1e-6               -- a strength of 0 would be taken for 1 when a turn is added
 local STEEPEST = 80             -- degrees up or down; the view never goes over the top
 local WIDEST = 75               -- degrees to the side
@@ -67,21 +70,29 @@ function is_borrowed() return borrowed.g_aimpos or borrowed.g_aimpos_zoom or fal
 ---------------------------------------------------------------- what the gun is drawn with
 
 local gun = { section = false, fov = 0 }
+local WALL = { nearwall_dist_min = 0.2, nearwall_dist_max = 1, nearwall_target_hud_fov = 0.27 }     -- what the engine takes if a gun says nothing
 
--- The gun's field of view, the way CHudItem::GetBaseHudFov has it: a share of 83 degrees.
-local function gun_fov(actor)
+-- The gun's field of view, the way CHudItem::GetBaseHudFov has it: a share of 83 degrees. Without the zoom of a lean toward the
+-- screen, which get_console_cmd() hides: head_look_zoom.gun_fov() has that. Also the table, which that script needs. nil: empty hands.
+function gun_fov(actor)
     local item = actor:active_item() or actor:active_detector()
     local section = item and item:section()
     if section ~= gun.section then
-        gun.section, gun.own, gun.more = section, nil, 0
+        gun.section, gun.own, gun.more, gun.aimed, gun.speed = section, nil, 0, 1, 10
         if section then
             local ini = system_ini()
             if ini:line_exist(section, "hud_fov") then gun.own = ini:r_float(section, "hud_fov") end
             if ini:line_exist(section, "hud_fov_addition_modifier") then gun.more = ini:r_float(section, "hud_fov_addition_modifier") end
+            if ini:line_exist(section, "hud_fov_aim_factor") then gun.aimed = ini:r_float(section, "hud_fov_aim_factor") end
+            if ini:line_exist(section, "nearwall_speed_mod") then gun.speed = ini:r_float(section, "nearwall_speed_mod") end
+            for name, usual in pairs(WALL) do
+                gun[name] = ini:line_exist(section, name) and ini:r_float(section, name) or usual
+            end
         end
     end
     if not section then return nil end
-    return (gun.own and gun.own ~= 0 and gun.own or get_console_cmd(2, "hud_fov")) * 83 + gun.more * 83
+    if gun.own == 0 then gun.own = nil end
+    return ((gun.own or get_console_cmd(2, "hud_fov")) + gun.more) * 83, gun
 end
 
 ---------------------------------------------------------------- how far up the player aims
@@ -149,7 +160,7 @@ function remove()
     give_back()
 end
 
--- Puts all five into the camera, the last one first: the engine sets each new one before the others.
+-- Puts them all into the camera, the last one first: the engine sets each new one before the others.
 local function add()
     if frame - added < 3 then return end
     on, added = true, frame
@@ -159,11 +170,18 @@ local function add()
     end
 end
 
-local function set(turn, slope)
-    local strength = slope / ONE
+local function set(turn, slope, one)
+    local strength = slope / one
     if math.abs(strength) < NONE then strength = NONE end
     if math.abs(strength - 1) < 0.001 then strength = 1.001 end         -- at exactly 1 the engine does it another way
     level.set_cam_effector_factor(turn.id, strength)
+end
+
+-- Straight up in the world, by so many meters. The camera's own up tilts back as the player looks up, so a part goes
+-- ahead. Before the turns, so by the aim; and the gun comes along, or it would sink out of the picture.
+local function lift(rise, up)
+    set(TURNS[1], rise * math.cos(up), ONE_WAY)
+    set(TURNS[2], rise * math.sin(up), ONE_WAY)
 end
 
 local function reachable(pitch, up)
@@ -193,14 +211,15 @@ function carry(actor, yaw, pitch)
 end
 
 -- Turns the view by so many degrees from the aim. To be called once a frame. shots: should they follow
--- the gun? Returns what it worked with, for the readout.
+-- the gun? rise: so many meters up. Returns what it worked with, for the readout.
 local seen = {}
-function turn(actor, yaw, pitch, roll, shots)
+function turn(actor, yaw, pitch, roll, shots, rise)
     frame = frame + 1
     read_lean(actor)
     local up = aim_up(actor) + coming
     coming = 0
-    if yaw == 0 and pitch == 0 and roll == 0 then
+    rise = rise or 0
+    if yaw == 0 and pitch == 0 and roll == 0 and rise == 0 then
         idle = idle + 1
         give_back()
         if idle > 60 or not on then return remove() end                 -- nothing of this mod is left in the camera
@@ -215,9 +234,10 @@ function turn(actor, yaw, pitch, roll, shots)
     yaw = max(-WIDEST, min(WIDEST, yaw))
     pitch = reachable(pitch, up)
     local fov = gun_fov(actor)
-    local ratio = fov and head_look_math.gun_ratio(device().fov, fov) or 1
+    local ratio = fov and head_look_math.gun_ratio(head_look_zoom.next_fov(device().fov), head_look_zoom.gun_fov(fov)) or 1
     local s = { head_look_math.strengths(rad(up), rad(yaw), rad(pitch), rad(roll), ratio, lean) }
-    for i, t in ipairs(TURNS) do set(t, s[i]) end
+    for i = 1, 5 do set(TURNS[i + 2], s[i], ONE) end
+    lift(rise, rad(up))
     last.top, last.turned = s[6], s[7]
     shots_follow_gun(shots and fov ~= nil and not head_look_compat.launcher_up(actor) and math.sqrt(yaw * yaw + pitch * pitch) > SHOTS_FROM,
         axr_main.weapon_is_zoomed)

@@ -24,7 +24,7 @@ function reader.poll(pose, now)
             pose.yaw = was[3] + (s[3] - was[3]) * part
             pose.pitch = was[4] + (s[4] - was[4]) * part
             pose.roll = was[5] + (s[5] - was[5]) * part
-            pose.x, pose.y, pose.z = 0, 0, 0
+            pose.side, pose.near, pose.lost = 0, 0, false
             return true
         end
         t, was = t - s[1] - s[2], s

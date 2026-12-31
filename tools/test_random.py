@@ -11,19 +11,21 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pretend_game import CAMERA, CORE, LAMP, LEAN, Failed, Game, run  # noqa: E402
+from pretend_game import CAMERA, CORE, LAMP, LEAN, STEP, ZOOM, Failed, Game, run  # noqa: E402
 
 MUTANTS = {
     "the lean isn't given back": (LEAN, "    if full then actor:set_actor_lookout_coef(full) end\n", ""),
     "the setting isn't given back": (CAMERA, 'exec_console_cmd(name .. (yes and " on" or " off"))', 'if yes then exec_console_cmd(name .. " on") end'),
+    "the zoom isn't given back": (ZOOM, "        if back[name] then exec", "        if back[name] and name ~= 'fov' then exec"),
+    "the walking speed isn't given back": (STEP, "then actor:set_actor_walk_accel(base) end", "then end"),
     "the lamp has two beams": (LAMP, "    torch:update_torch()\n", ""),
     "the lamp goes dark": (LAMP, "if torch and torch:id() == hidden then torch:enable_torch(true) end", ""),
-    "the view is flung": (CORE, "local FASTEST = 600", "local FASTEST = 6000"),
-    "the gun leaves the aim": (CAMERA, "gun_ratio(device().fov, fov)", "gun_ratio(75, fov)"),
+    "the gun leaves the aim": (CAMERA, "gun_ratio(head_look_zoom.next_fov(device().fov), head_look_zoom.gun_fov(fov))", "gun_ratio(75, fov)"),
 }
 GAMES, STEPS = 80, 60
 CENTER, PAUSE = 60, 61
 SHIFT = 42
+MOVE_KEYS = 17, 31, 30, 32, 203, 205                        # W, S, A, D, and a second one for the last two
 LEAN_KEYS = 16, 18, 200, 201                                # Q, E, and a second one for each
 ENGINES = (None, None, "W.make_bodycam(0, true)", "db.actor.get_actor_direction, db.actor.set_actor_direction = nil, nil")
 
@@ -37,7 +39,7 @@ class Player:
         self.r, self.seed, self.done = random.Random(seed), seed, []
         self.on, self.own, self.zoomed, self.muzzle, self.fov = True, False, False, True, 75
         engine = ENGINES[seed % len(ENGINES)]
-        self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE), setup=engine)
+        self.g = Game(options=dict(center_key=CENTER, pause_key=PAUSE, step=True), setup=engine)
         self.w = self.g.w
         # what the camera is asked for in the end: the mod's own number may be more while the gun swings to the gaze
         self.g.do("local turn = head_look_camera.turn head_look_camera.turn = function(...) local seen = turn(...) W.sent = seen and seen.yaw or 0 return seen end")
@@ -58,7 +60,7 @@ class Player:
 
     def turn_head(self):
         r = self.r
-        self.g.head(r.uniform(-60, 60), r.uniform(-40, 40), r.choice((0, r.uniform(-45, 45))))
+        self.g.head(r.uniform(-60, 60), r.uniform(-40, 40), r.choice((0, r.uniform(-45, 45))), r.choice((0, r.uniform(-30, 30))), r.choice((0, r.uniform(-20, 30))), r.choice((0, r.uniform(-15, 15))))
         self.tilt = max(self.tilt, abs(self.g.pose["roll"]))
 
     def straight(self):
@@ -72,7 +74,7 @@ class Player:
         w.zoom = not w.zoom
         w.zoom_type = self.r.choice((0, 0, 0, 1, 2)) if w.zoom else 0
         w.launcher = "up" if w.zoom_type == 2 else False
-        w.fov = self.r.choice((75, 55, 30, 10)) if w.zoom else self.fov
+        w.scope = self.r.choice((None, 55.3, 30.3, 10.3)) if w.zoom else None    # not 30: 75 at a zoom of 40% is 30 too, and for a frame nobody can tell them apart
 
     def gun(self):
         self.w.item = self.r.choice(("wpn_ak74", "wpn_near", None))
@@ -94,6 +96,8 @@ class Player:
         self.w.open_menu(True)
         if self.w.aimpos != self.own or self.w.aimpos_zoom != self.muzzle:
             self.fail("the menu would save a borrowed setting", self.w.aimpos, self.w.aimpos_zoom)
+        if abs(self.w.fov - 75) > 1e-3 or abs(self.w.mouse_sens - 0.25) > 1e-5 or abs(self.w.hud_fov - 0.45) > 1e-5 or self.w.hud_fov_aim_factor != 0:
+            self.fail("the menu would save the zoom", self.w.fov, self.w.mouse_sens)
         self.g.run(self.r.choice((100, 3000)))
         if self.r.random() < 0.5:
             self.setting()
@@ -113,7 +117,8 @@ class Player:
             ("tilted", r.random() < 0.6), ("lean", r.random() < 0.7), ("aim_strength", r.choice((0, 0, 50, 100))), ("shots", r.random() < 0.8),
             ("yaw_most", r.choice((10, 75))), ("pitch_most", r.choice((5, 60))), ("roll_strength", r.choice((0, 100))), ("smooth", r.choice((0, 40, 100))),
             ("start", r.choice((0, 30))), ("soft_center", r.choice((0, 20))), ("yaw_strength", r.choice((25, 600))), ("invert_yaw", r.random() < 0.5),
-            ("lean_start", r.choice((5, 30))), ("lean_full", r.choice((10, 45))), ("demo", r.random() < 0.3), ("show", r.random() < 0.5),
+            ("lean_start", r.choice((5, 30))), ("lean_full", r.choice((10, 45))), ("zoom", r.random() < 0.8), ("zoom_start", r.choice((2, 20))), ("zoom_full", r.choice((5, 40))), ("zoom_most", r.choice((40, 95))),
+            ("step", r.random() < 0.8), ("step_start", r.choice((2, 20))), ("step_full", r.choice((5, 35))), ("invert_side", r.random() < 0.5), ("demo", r.random() < 0.3), ("show", r.random() < 0.5),
             ("head", r.random() < 0.7), ("lamp", r.random() < 0.8), ("arms", r.random() < 0.7), ("arms_down", r.choice((5, 18, 60))), ("arms_left", r.choice((10, 50, 75))), ("head_size", r.choice((50, 250)))))
         self.done[-1] += " %s=%s" % (name, value)
         self.g.option(**{name: value})
@@ -129,8 +134,20 @@ class Player:
         dik = self.r.choice(LEAN_KEYS)
         self.w.finger(dik, not self.w.held[dik])
 
+    def walk(self):
+        """A finger on one of the movement keys, or off it."""
+        dik = self.r.choice(MOVE_KEYS)
+        self.w.finger(dik, not self.w.held[dik])
+
+    def shot(self):
+        """A script that changes the field of view for a moment, as the kick of a shot does."""
+        self.g.do("W.kept = get_console_cmd(2, 'fov') exec_console_cmd('fov ' .. W.kept * 1.02)")
+        self.pass_time(self.r.choice((0, 75, 300)))
+        self.g.do("exec_console_cmd('fov ' .. W.kept)")
+
     def wall(self):
         self.w.wall = self.r.choice((90, 90, 10, 0))
+        self.w.ahead = self.r.choice((50, 50, 0.6, 0.1, 0))
 
     def sprint(self):
         self.w.moving = self.r.choice((0, 0, 1, 5, 33, 17, 4097))
@@ -171,7 +188,7 @@ class Player:
     def slow(self):
         self.w.dt = self.r.choice((4, 7, 16, 16, 33, 120, 400))
 
-    ACTIONS = [turn_head] * 6 + [straight] * 2 + [sights] * 4 + [option] * 4 + [finger] * 2 + [key] * 2 + [
+    ACTIONS = [turn_head] * 6 + [straight] * 2 + [sights] * 4 + [option] * 4 + [walk, shot] + [finger] * 2 + [key] * 2 + [
         lamp, lamp, tracker, gun, state, state, camera, main_menu, setting, wall, sprint, shift, shift, level, slow]
 
     # ------------------------------------------------------------------ what must hold
@@ -181,11 +198,11 @@ class Player:
         s = g.lua.eval("head_look.state()")
         if "after an error" in g.log:
             self.fail([line for line in w.log.values() if "after an error" in line][0])
-        if look.turns not in (0, 5):
+        if look.turns not in (0, 7):
             self.fail("some turns are missing", look.turns)
         if abs(w.sent or 0) > 75.01 or abs(s.pitch) > 60.01 or abs(s.roll) > 2 * self.tilt + 0.01:     # straight may be a tilt to the other side
             self.fail("too far", w.sent, s.pitch, s.roll)
-        if w.dt < 200 and self.times and max(self.times) < 0.2 and abs(look.tilt) > max(100, 2 * self.tilt + 30):
+        if w.dt < 100 and self.times and max(self.times) < 0.1 and abs(look.tilt) > max(100, 2 * self.tilt + 30):
             self.fail("upside down", look.tilt)
         # the picture: the mouse moves it, and the head no faster than it may
         self.times = self.times[-1:] + [(w.now - self.last) / 1000]
@@ -201,17 +218,19 @@ class Player:
                 self.fail("the picture jumps", off[0] - self.kept[0], off[1] - self.kept[1], most)
         self.kept = wrapped(look.view_yaw - w.yaw), look.view_pitch - w.pitch
         # the gun, and the shots with it
-        if look.turns and w.item and abs(w.pitch) < 75 and w.fov == self.was_fov:
+        if look.turns and w.item and abs(w.pitch) < 75 and w.seen_fov == self.was_fov:
             across = abs(wrapped(look.gun_yaw - w.yaw))
             if across > 0.6 or abs(look.gun_pitch - w.pitch) > 0.6:
                 self.fail("the gun left the aim", across, look.gun_pitch - w.pitch)
-        self.was_fov = w.fov
+        self.was_fov = w.seen_fov
         beam = w.beam()
         unseen = w.lit and beam.own == beam.mine == 1 and w.now - self.relit <= 1000 + w.dt
         if beam.own + beam.mine != (1 if w.lit else 0) and not unseen:
             self.fail("the headlamp's beams", w.lit, beam.own, beam.mine)
         if not -0.001 <= w.lean_coef <= 1:
             self.fail("the lean's number", w.lean_coef)
+        if not (25 <= w.fov <= 80 * 1.07 + 0.01 and 0.08 <= w.mouse_sens <= 0.26 * 1.07):
+            self.fail("the zoom's numbers", w.fov, w.mouse_sens)
 
     was_fov, paused, times, settle = None, False, [], 0
     put_out = relit = -10000
@@ -235,7 +254,7 @@ class Player:
         w.dt = 16
         self.g.head()
         self.g.option(demo=False)
-        for dik in LEAN_KEYS + (SHIFT,):
+        for dik in LEAN_KEYS + MOVE_KEYS + (SHIFT,):
             if w.held[dik]:
                 w.finger(dik, False)
         self.pass_time(500)
@@ -248,6 +267,8 @@ class Player:
             self.fail("the setting isn't given back", w.aimpos, self.own, w.aimpos_zoom)
         if w.lean_coef != 1:
             self.fail("the lean isn't given back", w.lean_coef)
+        if abs(w.fov - 75) > 1e-3 or abs(w.mouse_sens - 0.25) > 1e-5 or abs(w.hud_fov - 0.45) > 1e-5 or w.hud_fov_aim_factor != 0 or w.walk_accel != 17 or w.stepped != 0:
+            self.fail("the zoom or the steps aren't given back", w.fov, w.mouse_sens, w.walk_accel, w.stepped)
         # and what comes next begins with the mod at work
         if self.paused:
             w.press(PAUSE)

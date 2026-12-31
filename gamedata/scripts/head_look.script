@@ -10,13 +10,15 @@
     (head_look_freetrack.script reads OpenTrack). A reader is a table with
         name            a few words for the log
         poll(pose, now) puts yaw, pitch and roll into pose, in degrees, with right, up and a tilt to the
-                        right positive, and returns true; or returns false if no pose is coming in
+                        right positive, and returns true; or returns false if no pose is coming in.
+                        Where the head is may come too, in cm: side to the right, near toward the screen, up, from
+                        wherever; and lost = true if the tracker doesn't see the face just now
         sends()         may be left out: is a program sending right now? For the options page, while the game's
                         clock stands still. Without it, poll is asked
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
-VERSION = "0.3.1"
+VERSION = "1.0.0"
 
 DEFAULTS = {                    -- the options page takes them from here
     on = true,
@@ -29,11 +31,24 @@ DEFAULTS = {                    -- the options page takes them from here
     yaw_most = 60,              -- the view turns this far at most, in degrees
     pitch_most = 30,
     smooth = 40,                -- %
+    edge = 16,                  -- degrees from the tracker's middle at which it begins to misread the face; 0: never
     gaze = true,                -- raising the sights brings the gun to where the player looks
     tilted = true,              -- the head looks on while the gun is held at an angle
     lean = true,                -- tilting the head leans the player
-    lean_start = 12,            -- degrees of tilt at which that begins
-    lean_full = 28,             -- ... and at which it is the game's full lean
+    lean_start = 10,            -- degrees of tilt at which that begins
+    lean_full = 20,             -- ... and at which it is the game's full lean
+    zoom = true,                -- leaning toward the screen zooms in, head_look_zoom.script
+    zoom_start = 8,             -- cm at which that begins; who just sits there drifts by 7 or so
+    zoom_full = 18,             -- ... and at which it is all of
+    zoom_most = 61,             -- this many % of the field of view; 61 is what GAMMA's Free Zoom leaves
+    zoom_back = 107,            -- leaning back by as much as for all of the zoom widens it to this many %; 100: not at all
+    rise = true,                -- the player's eyes go up and down a little with the head, head_look_rise.script
+    rise_strength = 50,         -- % of the way the head goes
+    rise_most = 6,              -- cm
+    step = false,               -- shifting the upper body steps out to that side, and back, head_look_step.script
+    step_start = 6,             -- cm at which that begins
+    step_full = 16,             -- ... and at which it is as far as
+    step_far = 50,              -- so many cm in the game
     aim_strength = 0,           -- % that is left while aiming down the sights
     shots = true,               -- shots follow the gun, not the view
     arms = true,                -- the view stays where the arms look whole, with something in the hands
@@ -43,6 +58,9 @@ DEFAULTS = {                    -- the options page takes them from here
     invert_yaw = false,
     invert_pitch = false,
     invert_roll = false,
+    invert_side = false,
+    invert_near = false,
+    invert_up = false,
     center_key = -1,
     pause_key = -1,
     demo = false,
@@ -50,7 +68,7 @@ DEFAULTS = {                    -- the options page takes them from here
     head = true,                -- the player's head on screen, head_look_head.script
     head_size = 100,
     head_x = 70,                -- % of the way across and down the screen; the keys of Hall Effect Keys are at 50
-    head_y = 97,
+    head_y = 95,
 }
 
 -- Ready-made sets of the sliders. The bodycam one is calmer, because the bodycam engines move the view
@@ -69,6 +87,12 @@ local AIM_EASE = 0.15           -- ... when the player raises the sights: faster
 local HANDS = 0.5               -- ... for the arms' limit, when something is taken in hand or put away
 local FASTEST = 600             -- degrees a second: a tracker that finds the face again elsewhere mustn't fling the view
 local GAP_MS, AFTER_GAP = 250, 0.02     -- after a gap this long (the game's menu, a stutter) time goes on with a step of so many seconds
+local HITCH_MS, HITCH = 100, 3  -- so does it after a shorter one that is so many times as long as the one before
+local GLIDE, GLIDE_MORE = 0.25, 0.01    -- seconds for the head to get where it suddenly is, and more for each degree
+local DOUBTED = 0.4             -- of that time, if the tracker never paused: it may have been a head after all, a very quick one
+local BLINK = 0.1               -- seconds without a new pose, after which the face may be found elsewhere
+local UNSEEN_FOR = 1.5          -- seconds without a face after which the player stands up straight behind the corner again
+local AWAY_MS = 30000           -- who was gone for longer may sit differently
 local UNSEEN = 0.02             -- degrees: a turn this small is less than a pixel, and none at all
 local SWING, SWING_MORE = 0.15, 0.003   -- seconds for the gun to come to the gaze, and more for each degree it has to go
 local LEFTOVER = 120            -- degrees a second
@@ -83,8 +107,8 @@ local paused = false            -- the player's pause key
 
 ---------------------------------------------------------------- the head
 
-local readers, reader = {}, nil
-local pose = { yaw = 0, pitch = 0, roll = 0, x = 0, y = 0, z = 0 }
+local readers, reader, last_reader = {}, nil, nil
+local pose = { yaw = 0, pitch = 0, roll = 0 }
 local center = { yaw = 0, pitch = 0, roll = 0 }
 local next_search, seen_at = 0, -1e9
 
@@ -94,6 +118,7 @@ end
 
 local function ask(r, now)
     if r.broken or (r.demo or false) ~= s.demo then return false end
+    if r ~= reader then pose.side, pose.near, pose.up, pose.lost, pose.own = nil, nil, nil, nil, nil end
     local ok, there = pcall(r.poll, pose, now)
     if not ok then
         r.broken = true
@@ -116,7 +141,12 @@ local function read(now)
         next_search = now + SEARCH_MS
         for i = 1, #readers do
             if ask(readers[i], now) then
-                reader, seen_at = readers[i], now
+                if readers[i] ~= last_reader or now - seen_at > AWAY_MS then
+                    head_look_body.forget()                             -- it may count from somewhere else
+                    head_look_step.rest()
+                end
+                reader, last_reader, seen_at = readers[i], readers[i], now
+                head_look_edge.forget()
                 printf("[Head Look %s] poses from %s", VERSION, reader.name)
                 return true
             end
@@ -193,23 +223,59 @@ local function shine(actor, ...)
     pcall(head_look_lamp.let_go, actor)
 end
 
+-- the same for the zoom and the step, which are extras too
+local broken = {}
+local function extra(name, undo, work, ...)
+    if broken[name] then return end
+    local ok, err = pcall(work, ...)
+    if ok then return end
+    broken[name] = true
+    printf("![Head Look %s] no more %s after an error: %s", VERSION, name, err)
+    pcall(undo, db.actor)
+end
+
 local filters = { yaw = {}, pitch = {}, roll = {} }
 local view = { yaw = 0, pitch = 0, roll = 0 }
 local head = { yaw = 0, pitch = 0, roll = 0 }   -- how the player's is turned, smoothed
-local last_time = nil
+local last_time, last_gap = nil, 0
 local weight, aim = 0, 1        -- how much of the turn there is: with everything else, and with the sights up
 local glancing = false
 local armed = 0                 -- how much of the arms' limit there is
 local changes, rate, rate_at, last_yaw = 0, 0, 0, nil
 
+local function inverted(axis, x)
+    if x and s["invert_" .. axis] then return -x end
+    return x
+end
+local function from_center(axis) return inverted(axis, pose[axis] - center[axis]) end
 local function turned(axis, dt)
-    local x = pose[axis] - center[axis]
-    if s["invert_" .. axis] then x = -x end
-    return head_look_math.smoothed(filters[axis], x, dt, s.smooth)
+    return head_look_math.smoothed(filters[axis], from_center(axis), dt, s.smooth)
+end
+
+-- The head is somewhere else than it was a moment ago, and nobody saw it go there: the tracker has found the face again, the
+-- game stood still, or the center is another one. Then it glides from where it was, and what it does meanwhile counts in full.
+local glides = false            -- with the next pose: for this share of the time
+local tilt = 0                  -- the head's roll without that: the game has a glide of its own for a lean
+local left = { yaw = 0, pitch = 0, roll = 0, time = 0, over = 1 }       -- how far it is from there, and how long that takes
+
+local function begin_glide()
+    local share = glides
+    glides = false
+    local far = 0
+    for axis, was in pairs(head) do far = max(far, abs(from_center(axis) - was)) end
+    for axis, was in pairs(head) do
+        head_look_math.forget(filters[axis])
+        left[axis] = was - from_center(axis)
+    end
+    left.time, left.over = 0, (GLIDE + GLIDE_MORE * far) * share
 end
 
 local function shaped(dt)
-    local yaw, pitch, roll = turned("yaw", dt), turned("pitch", dt), turned("roll", dt)
+    if glides then begin_glide() end
+    left.time = min(left.over, left.time + dt)
+    local rest = 1 - head_look_math.smoothstep(left.time / left.over)
+    tilt = turned("roll", dt)
+    local yaw, pitch, roll = turned("yaw", dt) + left.yaw * rest, turned("pitch", dt) + left.pitch * rest, tilt + left.roll * rest
     head.yaw, head.pitch, head.roll = yaw, pitch, roll
     local step, share = FASTEST * dt, head_look_math.easing(yaw, pitch, s.soft_center)
     local to_yaw = head_look_math.shape(yaw * share, s.yaw_strength, s.yaw_most)
@@ -286,22 +352,73 @@ local function warn(actor, there, dt)
     end
 end
 
+local own                       -- does the head's place come from the tracker itself
+local unseen = 0                -- for how many seconds the tracker hasn't seen the face
+local told, quiet = nil, 0      -- the sum of what it told last, and for how many seconds there hasn't been another
+local doubted = false           -- was the last pose one that no head could reach
+
 local function on_update()
     local actor, now = db.actor, time_global()
+    head_look_step.restore(actor)
     -- the head has moved on in a gap: the view goes there quickly, but not in a single frame
     local gap = now - (last_time or now)
-    local dt = gap > GAP_MS and AFTER_GAP or max(0, min(0.1, gap / 1000))
-    last_time = now
+    local hitch = gap > GAP_MS or gap >= HITCH_MS and gap > HITCH * last_gap
+    local dt = hitch and AFTER_GAP or max(0, min(0.1, gap / 1000))
+    last_time, last_gap = now, gap
+    if hitch then glides = 1 end
     local there = s.on and read(now)
     local why = not s.on and "off" or not there and "no pose" or why_not(actor)
     warn(actor, there, dt)
     local hands = s.arms and (actor:active_item() or actor:active_detector())
     armed = head_look_math.toward(armed, hands and 1 or 0, dt / HANDS)
-    if there and seen_at == now then shaped(dt) end
-    if s.lean and not why and not head_look_lean.makes_way(head.roll, s.lean_start, now) and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
-        head_look_lean.follow(actor, head.roll, s.lean_start, s.lean_full)
+    local fresh = there and seen_at == now
+    if fresh and not pose.lost then
+        unseen = 0
+    else
+        unseen = unseen + dt
+    end
+    if fresh and pose.own ~= own then                                   -- the place counts from somewhere else now
+        own = pose.own
+        head_look_body.forget()
+        head_look_edge.forget()
+        head_look_step.rest()
+    end
+    local tells = fresh and pose.yaw + pose.pitch + pose.roll + (pose.side or 0) + (pose.near or 0) + (pose.up or 0)
+    if fresh and tells ~= told then                                     -- a tracker's values are never the same twice
+        if quiet > BLINK then glides = 1 end
+        told, quiet = tells, 0
+    else
+        quiet = quiet + dt
+    end
+    if fresh then
+        if not pose.lost then                                           -- a pose that only repeats is no evidence of where the head is
+            local ok = head_look_edge.sane(pose, s.edge, now)
+            if doubted and ok then glides = glides or DOUBTED end
+            doubted = not ok
+        end
+        head_look_edge.follow(pose, pose.roll - center.roll, s.edge, dt)
+        shaped(dt)
+        if not pose.lost then
+            head_look_body.follow(inverted("side", pose.side), inverted("near", pose.near), inverted("up", pose.up), from_center("yaw"), from_center("pitch"), from_center("roll"), dt)
+        end
+    end
+    local body = head_look_body
+    local seen_lately = not why and unseen < UNSEEN_FOR
+    local leans = s.zoom and seen_lately and head_look_math.reach(abs(body.near), s.zoom_start, s.zoom_full) or 0
+    extra("zoom", head_look_zoom.give_back, head_look_zoom.follow, actor, body.near < 0 and -leans or leans, s.zoom_most, s.zoom_back, dt)
+    local rise = head_look_rise.follow(s.rise and seen_lately and body.up or 0, s.rise_strength, s.rise_most, dt)
+    if s.lean and not why and unseen < UNSEEN_FOR and not head_look_lean.makes_way(tilt, s.lean_start, now) and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
+        head_look_lean.follow(actor, tilt, s.lean_start, s.lean_full)
     else
         head_look_lean.let_go(actor)
+    end
+    -- a step only while the tracker sees the player: nobody walks off because the last pose was to the side
+    if s.step and not why and fresh and not pose.lost then
+        extra("steps", head_look_step.give_back, head_look_step.follow, actor, body.side, s.step_start, s.step_full, s.step_far, dt)
+    elseif s.step and unseen >= UNSEEN_FOR and not why_not(actor) then
+        extra("steps", head_look_step.give_back, head_look_step.follow, actor, 0, s.step_start, s.step_full, s.step_far, dt)     -- nobody is left in the open
+    else
+        head_look_step.let_go(actor, dt)
     end
     weight = head_look_math.toward(weight, not why and glancing and 1 or 0, dt / EASE)
     local sights = axr_main.weapon_is_zoomed and head_look_compat.sights(actor)
@@ -314,9 +431,9 @@ local function on_update()
     shown = w
     local seen
     if w > 0 then
-        seen = head_look_camera.turn(actor, out.yaw * w, out.pitch * w, out.roll * w, s.shots)
+        seen = head_look_camera.turn(actor, out.yaw * w, out.pitch * w, out.roll * w, s.shots, rise)
     else
-        head_look_camera.turn(actor, 0, 0, 0, false)
+        head_look_camera.turn(actor, 0, 0, 0, false, rise)
         if weight == 0 and not there then
             for _, f in pairs(filters) do head_look_math.forget(f) end
         end
@@ -324,17 +441,22 @@ local function on_update()
     shine(actor, actor, s.lamp and there, now)
     local second = measure(now)
     if s.show then head_look_display.show(reader and reader.name, rate, pose, center, out, w, why, seen, second, sights) end
-    if s.head and s.on then show_head(head.yaw, head.pitch, head.roll, there, now, s) end
+    if s.head and s.on then show_head(head.yaw, head.pitch, head.roll, body.side, body.near, body.up, there, now, s) end
 end
 
 ---------------------------------------------------------------- the player's keys
 
 function recenter()
+    head_look_edge.settle(pose)
     center.yaw, center.pitch, center.roll = pose.yaw, pose.pitch, pose.roll
+    glides = 1
+    head_look_body.forget()
+    head_look_step.rest()
 end
 
 local function on_press(dik)
     head_look_lean.pressed(db.actor, dik)
+    head_look_step.pressed(dik)
     if dik == s.center_key then
         recenter()
         say("st_head_look_centered")
@@ -347,7 +469,8 @@ end
 ---------------------------------------------------------------- settings, beginning and end
 
 local PERCENT = { yaw_strength = true, pitch_strength = true, roll_strength = true, smooth = true, aim_strength = true,
-    head_size = true, head_x = true, head_y = true }
+    head_size = true, head_x = true, head_y = true, zoom_most = true, zoom_back = true,
+    rise_strength = true }
 
 local function load_settings()
     local n = {}
@@ -361,7 +484,9 @@ local function load_settings()
     for id, v in pairs(FEELS[n.feels] or {}) do n[id] = v end
     for id in pairs(PERCENT) do n[id] = n[id] / 100 end
     n.lean = n.lean and head_look_lean.possible(db.actor)
+    n.step = n.step and head_look_step.possible(db.actor)
     n.gaze = n.gaze and head_look_camera.can_carry(db.actor)
+    if not n.step then head_look_step.rest() end
     if not n.gaze then used.yaw, used.pitch, raised = 0, 0, 0 end
     if n.center_key == -1 then n.center_key = nil end
     if n.pause_key == -1 then n.pause_key = nil end
@@ -371,7 +496,8 @@ end
 -- for other scripts: what Head Look does right now. Not the pose itself, only what became of it.
 function state()
     return { version = VERSION, on = s ~= nil and s.on and not off, tracking = reader ~= nil, weight = shown,
-        yaw = out.yaw * shown, pitch = out.pitch * shown, roll = out.roll * shown }
+        yaw = out.yaw * shown, pitch = out.pitch * shown, roll = out.roll * shown,
+        zoom = head_look_zoom.strength(), step = head_look_step.stepping() }
 end
 
 local function fail(err)
@@ -380,6 +506,8 @@ local function fail(err)
     pcall(head_look_camera.remove)                                      -- which may be what fails
     pcall(head_look_camera.give_back)
     pcall(head_look_lean.let_go, db.actor, true)
+    pcall(head_look_zoom.give_back)
+    pcall(head_look_step.restore, db.actor)
     pcall(head_look_lamp.let_go, db.actor)
     pcall(head_look_head.hide)
 end
@@ -398,6 +526,7 @@ end
 local function on_options()
     load_settings()
     head_look_head.hide()                                               -- it comes back where it now belongs
+    glides = 1                                                          -- it may be another reader
     if reader and (reader.demo or false) ~= s.demo then reader = nil end
     printf("[Head Look %s] options: %s, feel %s", VERSION, s.on and "on" or "off", s.feels)
 end
@@ -409,6 +538,9 @@ local function on_leave()
     for _, f in pairs(filters) do head_look_math.forget(f) end
     for who in pairs(holds) do holds[who] = nil end                     -- a scene that was cut off can't end its own
     head_look_lamp.let_go()
+    head_look_zoom.give_back()
+    head_look_step.forget()
+    head_look_rise.forget()
     head_look_camera.forget()
     head_look_lean.forget()
 end
@@ -432,7 +564,7 @@ function on_game_start()
     RegisterScriptCallback("on_option_change", guarded(on_options, true))
     RegisterScriptCallback("on_console_execute", guarded(function(name) head_look_camera.on_command(name) end))
     -- the game writes its settings to user.ltx from its menu, and no update comes while that is open
-    RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() end))
-    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_lamp.let_go(db.actor) head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))
+    RegisterScriptCallback("main_menu_on_init", guarded(function() head_look_camera.give_back() head_look_zoom.lend_back() end))
+    RegisterScriptCallback("actor_on_before_death", guarded(function() head_look_lamp.let_go(db.actor) head_look_zoom.give_back() head_look_step.restore(db.actor) head_look_camera.remove() head_look_lean.let_go(db.actor, true) end))
     RegisterScriptCallback("actor_on_net_destroy", guarded(on_leave))
 end

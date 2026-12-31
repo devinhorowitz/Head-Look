@@ -1,11 +1,11 @@
 # Head Look
 
-Look around with your head and lean by tilting it, while the gun stays on your aim. For S.T.A.L.K.E.R. Anomaly and GAMMA.
+Look around with your head, lean by tilting it, and move in your chair to zoom or step out of cover, while the gun stays on your aim. For S.T.A.L.K.E.R. Anomaly and GAMMA.
 
 **This isn't VR.** There is no headset: you play on your normal screen, with your mouse and keyboard. A small tracker on
-your desk, or just a webcam, sees how you turn and tilt your head, and the game's view follows. It adds to how you already play.
+your desk, or just a webcam, sees how you turn, tilt and move your head, and the game follows. It adds to how you already play.
 
-**Version 0.3.1.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
+**Version 1.0.0.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
 tracker, please say how it does.
 
 https://github.com/user-attachments/assets/0305ff5b-b743-48dd-9ed4-dd3c5a09caae
@@ -13,7 +13,7 @@ https://github.com/user-attachments/assets/0305ff5b-b743-48dd-9ed4-dd3c5a09caae
 Look first, tilt to lean, two lights, inspect. A script moves the head and the aim here; for real play, see
 [the longer video](#see-it). Music: Red Forest, from the G.A.M.M.A. soundtrack.
 
-[What it does](#what-it-does) · [See it](#see-it) · [Installing](#installing) · [Setting it up](#setting-it-up)
+[What it does](#what-it-does) · [See it](#see-it) · [Installing](#installing) · [Setting it up](#setting-it-up) · [Limited movement](#if-your-hands-or-arms-are-limited)
 
 ## What it does
 
@@ -24,9 +24,17 @@ not where you look.
 
 **Lean by tilting your head.** The further you tilt, the further you lean. Q and E work as before, and win over your head. A sprint wins over any lean.
 
+**Lean in to zoom, lean back to see more.** Move toward the screen and the view comes closer, with the gun and its sights. Lean back
+in your chair and it widens a little. It works with iron sights and scopes too.
+
+**Sit up or sink down**, and your eyes in the game go up or down by a few centimeters.
+
+**Step out of cover with your body.** Shift to the side and the player takes half a step that way. Come back, and you are behind the
+same corner again. It goes together with a lean. This one is off until you turn it on.
+
 **Keep looking around with the gun tilted.** With the second sights up, the view goes on following your head.
 
-**See your head on screen.** The small head moves as yours does, like in a mirror. It's there for videos, and to see
+**See your head on screen.** The small head turns, tilts and moves as yours does, like in a mirror. It's there for videos, and to see
 what your tracker sees. One switch hides it.
 
 The keys in the video are another mod, [Hall Effect Keys](https://github.com/devinhorowitz/Hall-Effect-Keys). Head Look
@@ -80,7 +88,7 @@ https://github.com/user-attachments/assets/09c3ff3e-feb5-41ce-b3eb-3f0643cf3943
 
 | Tracker | Tried in the game |
 |---|---|
-| Tobii Eye Tracker 5 | yes, version 0.3.1 |
+| Tobii Eye Tracker 5 | yes, version 0.3.1 and test versions of 1.0.0 |
 | Webcam: Eternico ET206, 60 pictures a second | yes, version 0.2.0, reported by a player |
 | Webcam: Angetube 862Pro, with LookPilot Facecam | yes, version 0.2.0, reported by a player |
 
@@ -104,9 +112,30 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 - **It shakes, or it still feels slow?** [Tuning the smoothing](docs/TUNING.md) shows step by step how to find what suits
   your tracker, light and seat.
 - **Something goes the wrong way?** Swap it at the end of the options.
-- **You lean without meaning to?** Raise **A lean begins at**. It is 12 degrees, and a full lean is 28.
+- **You lean without meaning to?** Raise **A lean begins at**. It is 10 degrees, and a full lean is 20.
+- **The view zooms while you just sit there?** Press the center key: it also tells the mod how you sit now.
 - **Three feels:** *Follow* turns the view all the time, *Glance* only once your head is turned a good way, and *Bodycam*
   is calmer, for the bodycam engines. The mod picks between Follow and Bodycam by itself, or you set your own.
+
+## If your hands or arms are limited
+
+Looking around, leaning, zooming and stepping out of cover normally take a mouse, keys and fingers. Here your head and upper body
+do them, with nothing new to press or to memorize. You can turn each one off by itself.
+
+- **Small movements can be enough.** Choose the feel *My own* and raise the strengths. With the sliders at their most sensitive,
+  turning your head 10 degrees turns the view by about 50, a tilt of 5 degrees is a full lean, and 5 cm toward the screen is all
+  of the zoom. The options say where each one begins and ends.
+- **If your head shakes**, raise **Smoothing** and **A lean begins at**. That softens a tremor, but doesn't remove it: in a test
+  with a made-up one, less than half of the shaking was left at best.
+- **Spare your neck.** Many small tilts add up over an evening. Q and E lean too, also without holding them if you turn on
+  **Toggle Leaning Mode** in the game's control options (tilting your head then no longer leans). A break helps, and if something hurts, stop and turn
+  that movement off. [What is known about it](docs/ACCESSIBILITY.md#over-an-evening) is less than we would like.
+- **It doesn't replace everything.** Walking, aiming, shooting and the menus still need a mouse and keyboard, or whatever you use in
+  their place.
+
+[Limits, and where they come from](docs/ACCESSIBILITY.md) compares the options with published guidelines for games, headsets and posture.
+These numbers are from tests outside the game, and nobody who plays this way has tried it yet. If you do,
+[please say what works and what doesn't](https://github.com/devinhorowitz/Head-Look/issues).
 
 ## Good to know
 
@@ -131,7 +160,7 @@ The options are under Mod Configuration, Head Look, in English and Russian. No t
 ## How it works
 
 OpenTrack puts your head's position into a piece of memory, and a script reads it there. Five small camera turns
-lie over the game's camera, and the script sets their strength for every frame. No DLL, no changed game file, and nothing from
+and two small shifts lie over the game's camera, and the script sets their strength for every frame. No DLL, no changed game file, and nothing from
 Tobii: this mod is not made or endorsed by them. [How it works](docs/HOW-IT-WORKS.md) has the details, and
 [Bodycam mods](docs/BODYCAM.md) how it is meant to get along with those.
 

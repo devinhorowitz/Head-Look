@@ -1,0 +1,57 @@
+--[[
+    Head Look: where the player's upper body is, from where the tracker sees the head. head_look_zoom.script,
+    head_look_step.script and head_look_rise.script go by it.
+
+    A head that turns or tilts moves as well, because the neck is under it and behind it: a tilt of 28 degrees takes
+    the face 7 cm to the side, and that is a lean, not a step. So the neck's part is taken off (head_look_math.torso),
+    and what is left is how far the body itself has moved.
+
+    Nobody sits at zero: a tracker counts from the screen, or from where it was centered some day. So the first second
+    says how the player sits, and the center key says it anew.
+]]
+
+local LEARN = 1                 -- seconds
+local SLACK = 1                 -- cm: nobody sits still, and a drift back and forth by less than this moves nothing
+local SMOOTH = 0.5              -- of head_look_math.smoothed, here in centimeters
+
+side, near, up = 0, 0, 0        -- how far the body is to the right, toward the screen and up, in cm; read by head_look.script
+local center = { side = 0, near = 0, up = 0, time = 0 }         -- time: for how long it has been learned
+local filters = { side = {}, near = {}, up = {} }
+local held = { side = 0, near = 0 }                     -- pulled along by the body with that much slack
+
+-- how the player sits is learned anew
+function forget()
+    side, near, up = 0, 0, 0
+    center.side, center.near, center.up, center.time = 0, 0, 0, 0
+    held.side, held.near = 0, 0
+    head_look_math.forget(filters.side)
+    head_look_math.forget(filters.near)
+    head_look_math.forget(filters.up)
+end
+
+local function slack(axis, x)
+    local h = math.max(x - SLACK, math.min(x + SLACK, held[axis]))
+    held[axis] = h
+    return h + math.max(-SLACK, math.min(SLACK, h))                     -- on the way out it is where the body is
+end
+
+-- With each new pose. yaw, pitch and roll: how the head is turned from straight ahead, in degrees, not smoothed.
+-- at_up may be missing: then the player sits as high as ever.
+function follow(at_side, at_near, at_up, yaw, pitch, roll, dt)
+    if not (at_side and at_near) then                                   -- a reader that doesn't know
+        if center.time > 0 then forget() end
+        return
+    end
+    at_side, at_near, at_up = head_look_math.torso(at_side, at_near, at_up or 0, yaw, pitch, roll)
+    if center.time < LEARN then
+        local part = dt > 0 and dt / (center.time + dt) or center.time == 0 and 1 or 0
+        center.side = center.side + (at_side - center.side) * part      -- the average so far
+        center.near = center.near + (at_near - center.near) * part
+        center.up = center.up + (at_up - center.up) * part
+        center.time = center.time + dt
+        return
+    end
+    side = slack("side", head_look_math.smoothed(filters.side, at_side - center.side, dt, SMOOTH))
+    near = slack("near", head_look_math.smoothed(filters.near, at_near - center.near, dt, SMOOTH))
+    up = head_look_math.smoothed(filters.up, at_up - center.up, dt, SMOOTH)      -- without slack: breathing may show there
+end

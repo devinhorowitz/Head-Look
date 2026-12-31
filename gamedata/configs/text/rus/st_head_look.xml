@@ -37,7 +37,7 @@
 		<text>Клавиша центровки</text>
 	</string>
 	<string id="ui_mcm_head_look_center_key_desc">
-		<text>Нажмите её, глядя прямо на экран: это положение будет считаться прямым до выхода из игры.</text>
+		<text>Нажмите её, глядя прямо на экран: это положение будет считаться прямым до выхода из игры. Ваша посадка тоже запоминается заново.</text>
 	</string>
 	<string id="ui_mcm_head_look_pause_key">
 		<text>Клавиша паузы</text>
@@ -165,6 +165,93 @@
 	<string id="ui_mcm_head_look_lean_full_desc">
 		<text>При таком наклоне головы персонаж наклоняется так же сильно, как по клавише.</text>
 	</string>
+	<string id="ui_mcm_head_look_zooming_heading">
+		<text>Приближение</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom">
+		<text>Наклон вперёд приближает</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_desc">
+		<text>Наклонитесь к экрану, и вид приблизится: чем ближе вы, тем сильнее, в том числе при прицеливании и в оптике. Оружие и прицел увеличиваются вместе со всем остальным. Мышь при этом замедляется. Вместе с кнопкой Free Zoom считается то, что сильнее.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_start">
+		<text>Приближение начинается с (см)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_start_desc">
+		<text>Насколько ближе к экрану, чем вы обычно сидите. Это запоминается в первую секунду игры; клавиша центра запоминает заново.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_full">
+		<text>Полное приближение при (см)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_full_desc">
+		<text>При таком наклоне приближение наибольшее.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_most">
+		<text>Поле зрения при полном приближении (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_most_desc">
+		<text>Чем меньше, тем ближе. В GAMMA у Free Zoom это 61.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_back">
+		<text>Поле зрения при наклоне назад (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_back_desc">
+		<text>Откиньтесь назад настолько же, насколько нужно для полного приближения, и вы увидите чуть больше. 100 отключает это.</text>
+	</string>
+	<string id="ui_mcm_head_look_rising_heading">
+		<text>Выше и ниже</text>
+	</string>
+	<string id="ui_mcm_head_look_rise">
+		<text>Высота головы двигает глаза</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_desc">
+		<text>Выпрямитесь, и глаза игрока немного поднимутся; опуститесь в кресле, и они опустятся. Оружие движется вместе с ними, и пули летят туда, куда вы целитесь. Это не прячет игрока: для этого нужно присесть.</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_strength">
+		<text>Какая часть движения считается (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_strength_desc">
+		<text>При 50 подъём головы на 6 см поднимает глаза на 3.</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_most">
+		<text>Не больше (см)</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_most_desc">
+		<text>Дальше этого глаза не поднимаются и не опускаются.</text>
+	</string>
+	<string id="ui_mcm_head_look_tracker_heading">
+		<text>Трекер</text>
+	</string>
+	<string id="ui_mcm_head_look_edge">
+		<text>Удерживать вид у края (градусы)</text>
+	</string>
+	<string id="ui_mcm_head_look_edge_desc">
+		<text>На краю поля зрения трекер неверно определяет поворот лица, и вид уходил бы в сторону. Начиная с этого угла от его середины вид остаётся на месте, пока лицо не вернётся. Для Eye Tracker 5 нужно 16. Для камеры с более широким обзором увеличьте. 0 отключает это.</text>
+	</string>
+	<string id="ui_mcm_head_look_stepping_heading">
+		<text>Шаг в сторону</text>
+	</string>
+	<string id="ui_mcm_head_look_step">
+		<text>Сдвиг тела - полшага в сторону</text>
+	</string>
+	<string id="ui_mcm_head_look_step_desc">
+		<text>Сдвиньте корпус влево или вправо, и игрок отступит туда настолько же и останется там. Вернитесь, и игрок вернётся на то же место. Это наклон ногами, и он сочетается с обычным. Наклон и поворот головы не считаются. Нажатая клавиша движения всегда важнее.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_start">
+		<text>Шаги начинаются с (см)</text>
+	</string>
+	<string id="ui_mcm_head_look_step_start_desc">
+		<text>Меньшие сдвиги не считаются. Увеличьте, если игрок отступает сам по себе, или нажмите клавишу центра, если сели иначе.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_full">
+		<text>Самый длинный шаг при (см)</text>
+	</string>
+	<string id="ui_mcm_head_look_step_full_desc">
+		<text>При таком сдвиге игрок отступает настолько, насколько задано ниже.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_far">
+		<text>Самый длинный шаг (см в игре)</text>
+	</string>
 	<string id="ui_mcm_head_look_own_heading">
 		<text>Своё поведение</text>
 	</string>
@@ -218,6 +305,15 @@
 	</string>
 	<string id="ui_mcm_head_look_invert_roll">
 		<text>Поменять наклон</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_side">
+		<text>Поменять сдвиг влево и вправо</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_near">
+		<text>Поменять наклон вперёд и назад</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_up">
+		<text>Поменять выше и ниже</text>
 	</string>
 	<string id="st_head_look_centered">
 		<text>Head Look: теперь это прямо</text>

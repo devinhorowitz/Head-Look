@@ -76,6 +76,46 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [x] The readout is one line with ` | ` in the middle, and no `\n`. (2026-12-29: it had a `\n`, because the game's
       message field can't break a line. Fixed.)
 
+- [ ] **Lean in.** Sit as usual, press the center key, and lean toward the screen: the view zooms in smoothly and goes back as you do.
+      The readout says `body ... in 12 cm, zoom x1.3`. Just sitting and playing doesn't zoom. The mouse feels right in it. (1.0.0)
+- [ ] The same with iron sights up, and while shooting: no flicker, and the field of view is the old one afterwards.
+- [ ] With Free Zoom's button down, leaned in and not: never closer than the button alone, no flash as it goes down or up.
+- [ ] Leaned in, raise and lower a 3D scope, iron sights and binoculars: the view doesn't go back and forth in between.
+      Devin, 2026-12-31, before the change: it did, with a scope.
+- [ ] Leaned in with iron sights: the sights grow with the target, and the shots go where they point. Back and forth a few
+      times, with the head turned too. A gun with a `hud_fov` of its own grows only with the sights up. (1.0.0)
+- [ ] **Shift your body** left and right (turn **Shift your body to step out** on): the player steps out as far as you shift, stands
+      there, and is back on the same spot when you are. At a corner, with a tilt: out and leaning, then hidden again. (1.0.0)
+- [ ] Step out, turn and aim, come back: behind the same corner. Tilting or turning the head alone makes no step.
+- [x] (Devin, 2026-12-31: consistent) Shift and tilt as far as you can, each way: the view doesn't swing away, and follows the head again on the way back.
+      Devin, 2026-12-31, before the change: it did, to the left. (1.0.0)
+- [ ] The small head glides with your body, to the same side, and grows toward you as you lean in. A and D fill up in the picture of
+      Hall Effect Keys as you step, and Q or E beside them when you tilt too.
+- [ ] Ten quick peeks round the same corner without touching the keys: hidden as well after the last as after the first.
+      Devin, 2026-12-31: still crept a little. Two causes found since, quick peeks and walls.
+      Later that day: consistent, but it struggled a bit right up against a wall. (1.0.0)
+- [ ] Close to a wall, lean in, from the hip and with the sights up: the gun grows with the picture and doesn't fill the screen.
+      Turn your head there: the gun stays on the aim. Devin, 2026-12-31, before the change: the zoom has something to do with it. (1.0.0)
+- [ ] Right up against a wall, square and slanted: one short push at most, no sliding along it, and the way back works. (1.0.0)
+- [x] (Devin, 2026-12-31: consistent) Out and leaning, cover the tracker with a hand: for a moment nothing happens, then the player goes back behind the corner.
+      Take the hand away: the view and the lean go on without a jump. Devin, 2026-12-31: thrown hard to the right. The
+      tracker's zeros, since fixed. (1.0.0)
+- [x] Sit leaned in a little, where the zoom begins: it doesn't breathe. Lean in and back: still smooth? (Devin, 2026-12-31: yes)
+- [ ] W, A, S and D as fast as ever, with the body shifted too. Leave the seat: the player stands still, or goes back.
+- [ ] With Hall Effect Keys: after steps, a light press walks as slowly as before.
+
+- [ ] **Sit up and sink down.** The picture goes up and down a little and gently, the gun with it, and the sights stay true. Look steeply up and
+      down meanwhile: it is always straight up, never forward. The readout says `up` or `down`. (1.0.0)
+- [ ] **Lean back.** A little more to see, and nothing jumps on the way from leaning in to leaning back. (1.0.0)
+- [ ] Turn your head far with a hand over the tracker, then take the hand away: the view glides there. (1.0.0)
+- [ ] Press the center key with the head turned: the view glides to the middle. (1.0.0)
+- [ ] Open and close the game's menu while leaned in: the zoom is where it was, without a jump. (1.0.0)
+
+The whole of 1.0.0 with a pretend head, by a test script in GAMMA, on Modded Exes 2026.12.21 and on Bodycam 0.4.2 (2026-12-31): 13 awkward moments in
+seven postures each, walls, peeks, heights and 12 random games. No crash and no error of ours. Sitting up moves the eyes by 5 cm, and back to the
+millimeter. Ten peeks end within 3 cm. Some people in the village pushed the player, or the camera, by standing in the way; 0.4.0 had that too.
+What is left are the boxes above, with a real head.
+
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 
 - [x] **The arms.** With a gun in hand, look left and down: no open end of a sleeve shows, and the view slows down gently.

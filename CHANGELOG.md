@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.0.0 — 2026-12-31
+
+The game now answers to all six ways a head can move: turning, nodding, tilting, to the side, up and down, and in and out.
+
+- **Lean in to zoom.** Lean toward the screen and the view zooms in, the further the closer, also while you aim. All of it
+  is as much as GAMMA's Free Zoom, and that mod's button works beside it: the stronger of the two counts. The mouse slows
+  down with the zoom. The gun and its sights grow with the rest, also right in front of a wall. It stays as it is while a scope goes up and down. On by default, under **Zooming** in the options.
+- **Lean back to see a little more.** It is the zoom the other way around, and much weaker: 7% more to see at most. You can
+  change that, or turn it off, under **Zooming**.
+- **Sit up or sink down, and your eyes in the game go along**, half as far and never more than 6 cm. The gun comes with them, and shots
+  still go where you aim. It doesn't hide you: that takes a crouch. On by default, under **Sitting up and down**.
+- **Smaller movements can be enough.** A lean may begin at a tilt of 2 degrees and be full at 5, for players who can move only a little.
+- **Leaning takes less of a tilt.** By default it begins at 10 degrees instead of 12 and is a full lean at 20 instead of 28, which is easier
+  on the neck. If you have set these yourself, yours stay. [Where the limits come from](docs/ACCESSIBILITY.md) lists the guidelines behind them.
+- **Looking to the side can be turned off by itself**, as up and down already could: with the feel *My own* and a strength of 0.
+- **Shift your body to step out.** It is a lean with the feet: shift your upper body to the left or right, and the player
+  steps out that way, as far as you shift and at most half a meter, and stays there. Come back, and the player is back on
+  the same spot, also if you have turned meanwhile. Tilting or turning your head doesn't count, so you can lean and step out
+  together. A movement key always wins. **Off by default**, under **Stepping aside**.
+- **The view no longer swings away when you shift or tilt far.** At the edge of what it sees, an eye tracker misreads which
+  way a face looks. There the view now stays where it was, and follows again once your face is back in sight. **Hold the
+  view at the edge**, under **The tracker**, says where that begins.
+- **You aren't left in the open when tracking stops.** If your face is out of sight for more than one and a half seconds, or
+  OpenTrack stops, the player straightens up, steps back behind the corner and the zoom goes. A shorter gap changes nothing.
+  When you are seen again, all of it goes on from where your head is by then.
+- **Nothing jumps when an Eye Tracker 5 loses your face**, as with a hand in front of it. The view and the player used to go
+  off to one side until it saw you again.
+- **A single wrong reading does nothing.** No head jumps 40 degrees in an instant, so the view, the lean, the step and the
+  zoom wait up to a tenth of a second for the tracker to mean it.
+- **The view glides where it used to rush.** If your head is somewhere else when the tracker finds it again, after a stutter,
+  or when you press the center key, the view goes there gently within about half a second. Your own turns are as quick as ever.
+- **The zoom stays through the game's menu.** It used to jump out and in again when you came back leaned in.
+- **Sitting isn't standing still.** A drift of your body by less than a centimeter back and forth no longer moves the zoom
+  or makes the player shuffle.
+- **You see both on screen.** The small head glides left and right as you shift, comes toward you as you lean in, along
+  a cross on the floor, and rises as you sit up. With Hall Effect Keys, stepping out fills A or D, as a lean by the head fills Q or E.
+- **All of this counts from how you usually sit.** The mod learns that in the first second of a game, and the center key learns it anew.
+
 ## 0.3.1 — 2026-12-30
 
 - **A sprint wins over a lean.** Press the sprint key while you lean and run forward: the lean gives way and you sprint. After

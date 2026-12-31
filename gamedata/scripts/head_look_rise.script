@@ -1,0 +1,26 @@
+--[[
+    Head Look: sit up and the player's eyes go up a little, sink into the chair and they go down. head_look.script says when,
+    head_look_body.script how far, and head_look_camera.script moves the camera.
+
+    It is only a few centimeters, there to make the body in the game feel like yours. It changes nothing about who sees the
+    player: that goes by the game's crouch. The camera of the game is 28 cm under the top of the space the player takes up
+    (CActor::CameraHeight), so no ceiling comes into the picture either.
+]]
+
+local QUICK = 10                -- the share of the way left that is gone in a second, if it went on like that
+local FASTEST = 0.25            -- m a second, whatever happens to the tracker
+local DONE = 0.0002             -- m: nobody sees the rest
+
+local at = 0                    -- how high the eyes are, in m
+
+function forget() at = 0 end
+
+-- Once a frame. up: how much higher than usual the body is, in cm; strength: how much of that counts; most: in cm. Returns meters.
+function follow(up, strength, most, dt)
+    local goal = head_look_math.shape(up, strength, most) / 100
+    if math.abs(goal) < DONE then goal = 0 end                          -- then nothing has to stay in the camera
+    local step = (goal - at) * math.min(1, QUICK * dt)
+    at = at + math.max(-FASTEST * dt, math.min(FASTEST * dt, step))
+    if math.abs(goal - at) < DONE then at = goal end
+    return at
+end

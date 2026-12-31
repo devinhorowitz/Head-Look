@@ -7,11 +7,13 @@ local sin, cos, tan, sqrt, asin, atan2, rad, deg = math.sin, math.cos, math.tan,
 W = {
     now = 5000, dt = 16, started = false, dead = false,
     yaw = 0, pitch = 0,                                     -- where the mouse has the player aim, in degrees
-    fov = 75, hud_fov = 0.45, zoom = false, zoom_type = 0, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
+    fov = 75, hud_fov_aim_factor = 0, scope = nil, mouse_sens = 0.25, hud_fov = 0.45, zoom = false, zoom_type = 0, menu = false, main_menu = false, talking = false, vehicle = false, cam = 0, freelook = 0,
     item = "wpn_ak74", ini = {}, options = {}, log = {}, strings = {}, console = {}, commands = {}, says = {},
     aimpos = false, aimpos_zoom = true, launcher = false, files = {}, bob = 0, engine = "monolith", lag = 0,
     sway = 0, wall = 90, lean = 0, lean_coef = 1, held = {}, moving = 0,   -- lean: the body's, degrees to the right; held: keys under a finger
     sprint = false, sprint_wish = false, sprint_toggle = true, tired = false,   -- mcSprint in mstate_real and mstate_wishful; g_sprint_toggle
+    walk_accel = 17, step_wish = {}, step = {}, walk_key = 0, walk_toggle = false,       -- the strafe keys and the walk key: held since the last time, and in mstate_real; kACCEL's key, 0 for none
+    x = 100, z = -50, vx = 0, vz = 0, walls = {}, inertia = 60, ahead = 50, nearwall = 1, nearwall_trace = 0,           -- where the player is, in m, and how fast; walls.right: x can't get past it, and so on
     wish = {}, real = {}, toggle = false,                   -- to the left and to the right: mstate_wishful, mstate_real; g_lookout_toggle
     width = 2560, height = 1440, windows = {}, panels = {}, pictures = {},
     behind = { yaw = 0, pitch = 0 }, queue = {},            -- the bodycam engine: how far the view trails the aim; turns asked for
@@ -43,6 +45,8 @@ local function process(e, c)
     end
     local i, j, k = cross(c.n, c.d), c.n, c.d
     local function row(r) return add(add({ m[r][1] * i[1], m[r][1] * i[2], m[r][1] * i[3] }, m[r][2], j), m[r][3], k) end
+    local x, y, z = e.turn[4] or 0, e.turn[5] or 0, e.turn[6] or 0
+    c.p = add(add(add(c.p, x * e.power, i), y * e.power, j), z * e.power, k)
     c.d, c.n = row(3), row(2)
 end
 
@@ -56,7 +60,7 @@ local function base()                                       -- the first-person 
     local y, p = rad(W.yaw), rad(W.pitch)
     local d, n = { sin(y) * cos(p), sin(p), cos(y) * cos(p) }, { -sin(y) * sin(p), cos(p), -cos(y) * sin(p) }
     local roll = rad(W.lean / 4 + (W.engine == "bodycam" and 0 or W.sway))                            -- CActor::cam_Update: a quarter of the body's lean, around the aim
-    return { d = d, n = add({ n[1] * cos(roll), n[2] * cos(roll), n[3] * cos(roll) }, sin(roll), cross(n, d)) }
+    return { p = { 0, 0, 0 }, d = d, n = add({ n[1] * cos(roll), n[2] * cos(roll), n[3] * cos(roll) }, sin(roll), cross(n, d)) }
 end
 
 -- Runs the effectors; what a hud-affecting one adds goes to the gun's camera too (ProcessCameraEffector)
@@ -67,9 +71,9 @@ function W.camera()
     W.under = base()                                        -- what "camera_base" tells: no effectors, nothing on top
     local view, gun = base(), base()
     for _, e in ipairs(W.effectors) do
-        local d, n = view.d, view.n
+        local d, n, p = view.d, view.n, view.p
         process(e, view)
-        if e.hud then gun.d, gun.n = add(add(gun.d, 1, view.d), -1, d), add(add(gun.n, 1, view.n), -1, n) end
+        if e.hud then gun.d, gun.n = add(add(gun.d, 1, view.d), -1, d), add(add(gun.n, 1, view.n), -1, n) gun.p = add(add(gun.p, 1, view.p), -1, p) end
     end
     normalize(view)
     normalize(gun)
@@ -79,7 +83,8 @@ function W.camera()
         view.n = add({ view.n[1] * cos(rad(W.sway)), view.n[2] * cos(rad(W.sway)), view.n[3] * cos(rad(W.sway)) }, sin(rad(W.sway)), r)
         normalize(view)
     end
-    W.view, W.gun = view, gun
+    W.ease_gun()
+    W.view, W.gun, W.seen_fov = view, gun, W.scope or W.fov      -- a scope has a field of view of its own (CActor::currentFOV)
     -- UpdateDeffered: new ones come in now, each before the rest, and replace one with the same number
     for _, e in ipairs(W.waiting) do
         for i, old in ipairs(W.effectors) do
@@ -96,14 +101,29 @@ local function yaw_pitch(d) return deg(atan2(d[1], d[3])), deg(asin(math.max(-1,
 local function drawn(d)
     local v = { r = unit(W.view.r), n = unit(W.view.n), d = W.view.d }      -- build_camera_dir makes them whole again
     local x, y, z = dot(d, v.r), dot(d, v.n), dot(d, v.d)
-    local ratio = tan(rad(W.fov) / 2) / tan(rad(W.gun_fov()) / 2)
+    local ratio = tan(rad(W.seen_fov) / 2) / tan(rad(W.gun_fov()) / 2)
     return unit(add(add({ v.d[1] * z, v.d[2] * z, v.d[3] * z }, x * ratio, v.r), y * ratio, v.n))
 end
 
-function W.gun_fov()                                        -- CHudItem::GetBaseHudFov
+function W.gun_goal()                                       -- CHudItem::GetBaseHudFov, CWeapon::GetTargetHudFov
     local item = W.item or ""
     local own = W.ini[item .. ".hud_fov"]
-    return ((own and own ~= 0 and own or W.hud_fov) + (W.ini[item .. ".hud_fov_addition_modifier"] or 0)) * 83
+    local base = (own and own ~= 0 and own or W.hud_fov) + (W.ini[item .. ".hud_fov_addition_modifier"] or 0)
+    if W.nearwall == 1 then                                 -- CHudItem::GetTargetHudFov: larger near a wall, by a fixed number
+        local function number(key, usual) return W.ini[item .. "." .. key] or usual end
+        local from, to = number("nearwall_dist_min", 0.2), number("nearwall_dist_max", 1)
+        base = base - number("nearwall_target_hud_fov", 0.27) * (1 - (math.max(from, math.min(to, W.ahead)) - from) / (to - from))
+    end
+    if W.zoom and W.hud_fov_aim_factor > 0 then base = base * W.hud_fov_aim_factor * (W.ini[item .. ".hud_fov_aim_factor"] or 1) end
+    return base * 83
+end
+-- CHudItem::OnFrame: it goes there by a share of the way each frame, for a gun that has just been taken out as well as for others
+local held, hud_now
+function W.gun_fov() return hud_now or W.gun_goal() end
+function W.ease_gun()
+    local goal = W.gun_goal()
+    if held ~= W.item or not hud_now then held, hud_now = W.item, goal end
+    hud_now = hud_now + (goal - hud_now) * math.min(1, (W.ini[(W.item or "") .. ".nearwall_speed_mod"] or 10) * W.dt / 1000)
 end
 
 -- What a test looks at: angles from straight ahead (0, 0), right and up positive
@@ -144,6 +164,26 @@ function W.frame()
     -- are forgotten, and then the scripts have their turn
     -- g_cl_CheckControls comes before both: no sprint out of a lean, and the wish for one is lost if a lean is wished for too
     local bits = function(n) return math.floor(W.moving / n) % 2 == 1 end
+    -- m_fWalkAccel counts at the moment the player is moved; two against each other are none
+    W.step, W.step_wish = W.step_wish, {}
+    if W.step[4] and W.step[8] then W.step[4], W.step[8] = nil, nil end
+    local side = W.step[4] and -1 or W.step[8] and 1 or 0
+    W.stepped = side * W.walk_accel * ((W.step[32] or bits(32) or bits(16) or W.real[1] or W.real[2] or W.zoom) and 1 or 2.1)
+    -- m_fWalkAccel / 10 is the speed in m/s (measured: 0.85 at half of it, 2026-12-31), and it takes a moment to begin and to end
+    local ahead = W.step[1] and not W.step[2] and 1 or W.step[2] and not W.step[1] and -1 or 0
+    local fast_as = W.walk_accel / 10 * ((side ~= 0 and ahead ~= 0) and 0.7071 or 1) * ((W.step[32] or bits(32) or bits(16) or W.real[1] or W.real[2] or W.zoom) and 1 or 2.1)
+    local s, c, soon = sin(rad(W.yaw)), cos(rad(W.yaw)), 1 - math.exp(-W.dt / W.inertia)
+    W.vx = W.vx + ((side * c + ahead * s) * fast_as - W.vx) * soon
+    W.vz = W.vz + ((ahead * c - side * s) * fast_as - W.vz) * soon
+    local x, z = W.x + W.vx * W.dt / 1000, W.z + W.vz * W.dt / 1000
+    if W.walls.right and x > W.walls.right then x, W.vx = W.walls.right, 0 end
+    if W.walls.left and x < W.walls.left then x, W.vx = W.walls.left, 0 end
+    local w = W.walls.slant                                     -- { nx, nz, d }: nobody gets past nx * x + nz * z = d, but slides along it
+    if w and w[1] * x + w[2] * z > w[3] then
+        local over, into = w[1] * x + w[2] * z - w[3], math.max(0, w[1] * W.vx + w[2] * W.vz)
+        x, z, W.vx, W.vz = x - w[1] * over, z - w[2] * over, W.vx - w[1] * into, W.vz - w[2] * into
+    end
+    W.x, W.z = x, z
     local fast = not (W.wish[1] or W.wish[2] or W.zoom or bits(32))
     W.sprint = W.sprint_wish and fast and bits(1) and not (bits(16) or W.real[1] or W.real[2] or W.tired)
     if not (fast and bits(1)) or bits(16) then W.sprint_wish = false end
@@ -167,12 +207,15 @@ function W.frame()
     W.update_torch()
     if W.dead then return end
     local t = W.look()
-    t.t, t.aimpos, t.aim_yaw, t.lean = W.now, W.aimpos, W.yaw, W.lean
+    t.t, t.aimpos, t.aim_yaw, t.lean, t.step, t.fov, t.sens, t.x, t.z, t.gun_fov = W.now, W.aimpos, W.yaw, W.lean, W.stepped, W.seen_fov, W.mouse_sens, W.x, W.z, W.gun_fov()
+    t.up, t.off = W.view.p[2], sqrt(W.view.p[1] ^ 2 + W.view.p[3] ^ 2)
+    t.gun_off = sqrt((W.view.p[1] - W.gun.p[1]) ^ 2 + (W.view.p[2] - W.gun.p[2]) ^ 2 + (W.view.p[3] - W.gun.p[3]) ^ 2)
     W.trace[#W.trace + 1] = t
 end
 
 local SIDES = { [16] = 1, [18] = 2, [200] = 1, [201] = 2 }       -- Q and E, and a second key for each
 local SHIFT = 42
+local MOVES = { [17] = 1, [31] = 2, [30] = 4, [32] = 8, [203] = 4, [205] = 8 }     -- W, S, A and D, and a second key for the last two
 function W.press(dik)                                       -- CLevel::IR_OnKeyboardPress: the scripts first, then the player
     send("on_key_press", dik)
     if dik == SHIFT and W.sprint_toggle then W.sprint_wish = not W.sprint_wish end
@@ -184,6 +227,8 @@ function W.hold(dik)                                        -- CLevel::IR_OnKeyb
     send("on_key_hold", dik)
     if SIDES[dik] and not W.toggle then W.wish[SIDES[dik]] = true end           -- CActor::IR_OnKeyboardHold
     if dik == SHIFT and not W.sprint_toggle then W.sprint_wish = true end
+    if MOVES[dik] then W.step_wish[MOVES[dik]] = true end
+    if dik == W.walk_key then W.step_wish[32] = true end
 end
 function W.finger(dik, down)
     W.held[dik] = down or nil
@@ -199,7 +244,7 @@ function W.open_menu(yes)
 end
 function W.leave()                                          -- another level: a new camera
     send("actor_on_net_destroy")
-    W.effectors, W.waiting, W.started, W.wish, W.real = {}, {}, false, {}, {}
+    W.effectors, W.waiting, W.started, W.wish, W.real, W.step, W.step_wish, W.walk_accel = {}, {}, false, {}, {}, {}, {}, 17
 end
 function W.die()
     send("actor_on_before_death", 0, { ret_value = true })
@@ -218,15 +263,37 @@ function RegisterScriptCallback(name, f)
     callbacks[name] = callbacks[name] or {}
     table.insert(callbacks[name], f)
 end
+function get_console()
+    return { get_integer = function(_, name)
+        if name == "g_nearwall" then return W.nearwall end
+        if name == "g_nearwall_trace" then return W.nearwall_trace end
+        return 0                                            -- unknown ones
+    end }
+end
 function get_console_cmd(kind, name)
     if kind == 1 and name == "g_aimpos" then return W.aimpos end
     if kind == 1 and name == "g_lookout_toggle" then return W.toggle end
     if kind == 1 and name == "g_sprint_toggle" then return W.sprint_toggle end
     if kind == 1 and name == "g_aimpos_zoom" then return W.aimpos_zoom end
-    if kind == 2 and name == "hud_fov" then return W.hud_fov end
+    if kind == 1 and name == "g_walk_toggle" then return W.walk_toggle end
+    if kind == 2 and (name == "hud_fov" or name == "hud_fov_aim_factor" or name == "fov" or name == "mouse_sens") then return W[name] end
     error("unknown console variable " .. tostring(name))
 end
+-- as a script does that goes past _g.script: get_console():execute()
+function W.console_set(name, to)
+    to = tonumber(to)
+    assert(to and to == to and (name ~= "fov" or to >= 5 and to <= 180) and (name ~= "mouse_sens" or to > 0.001 and to <= 0.6) and (name ~= "hud_fov" or to >= 0.1 and to <= 1), name .. " " .. tostring(to))
+    W[name] = to
+end
 function exec_console_cmd(cmd)
+    local number, value = cmd:match("^(%S+) ([%d%.]+)$")
+    if number == "hud_fov_aim_factor" and W.no_aim_factor then W.refused = (W.refused or 0) + 1 return end
+    if number == "fov" or number == "mouse_sens" or number == "hud_fov" or number == "hud_fov_aim_factor" then
+        W.console_set(number, value)
+        W.sets = (W.sets or 0) + 1
+        W.send("on_console_execute", number, value)
+        return
+    end
     local name, to = cmd:match("^(g_aimpos%a*_?z?o?o?m?) (o%a+)$")
     assert(name == "g_aimpos" or name == "g_aimpos_zoom", "unknown command " .. cmd)
     assert(to == "on" or to == "off", cmd)
@@ -237,20 +304,28 @@ end
 local function find(id)
     for _, e in ipairs(W.effectors) do if e.id == id then return e end end
 end
-key_bindings = { kL_LOOKOUT = 1, kR_LOOKOUT = 2, kSPRINT_TOGGLE = 3 }
-function bind_to_dik(action) return ({ 16, 18, 42 })[action] end                    -- the first key only
-function dik_to_bind(dik) return SIDES[dik] or dik == 42 and 3 or 0 end
+key_bindings = { kL_LOOKOUT = 1, kR_LOOKOUT = 2, kSPRINT_TOGGLE = 3, kFWD = 4, kBACK = 5, kL_STRAFE = 6, kR_STRAFE = 7, kACCEL = 8 }
+function bind_to_dik(action) return ({ 16, 18, 42, 17, 31, 30, 32, W.walk_key })[action] end      -- the first key only
+local ACTIONS = { [1] = 4, [2] = 5, [4] = 6, [8] = 7 }
+function dik_to_bind(dik) return SIDES[dik] or dik == 42 and 3 or ACTIONS[MOVES[dik]] or dik ~= 0 and dik == W.walk_key and 8 or 0 end
 function key_state(dik) return W.held[dik] and 1 or 0 end                       -- a finger, not a script
+local function step_bits()                                  -- those that tests haven't set themselves
+    local n = 0
+    local crawls = W.vx ^ 2 + W.vz ^ 2 < 0.04               -- g_cl_ValidateMState: below 0.2 m/s there is no direction
+    for bit in pairs(W.step) do if not (crawls and bit < 16) and math.floor(W.moving / bit) % 2 == 0 then n = n + bit end end
+    return n
+end
 level = {
+    get_target_dist = function() return W.ahead end,
     hold_action = function(dik)
-        assert(SIDES[dik], "a key that leans nobody")
+        assert(SIDES[dik] or MOVES[dik] or dik ~= 0 and dik == W.walk_key, "a key that does nothing")
         W.hold(dik)
     end,
     press_action = function(dik)
         assert(dik == SHIFT, "a key no script should press")
         W.press(dik)
     end,
-    actor_moving_state = function() return W.moving + (W.sprint and 4096 or 0) + (W.real[1] and 8192 or 0) + (W.real[2] and 16384 or 0) end,
+    actor_moving_state = function() return W.moving + step_bits() + (W.sprint and 4096 or 0) + (W.real[1] and 8192 or 0) + (W.real[2] and 16384 or 0) end,
     -- level_script.cpp:893. A power of 0 isn't set, so it stays 1.
     add_cam_effector = function(file, id, cyclic, callback, fov, hud, power)
         local turn = W.files[file]
@@ -289,7 +364,7 @@ end
 function device()
     local v = W.view or base()
     local d, n = v.d, v.n
-    return { cam_pos = { x = 10, y = 2, z = -5 }, cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.fov, width = W.width, height = W.height }
+    return { cam_pos = { x = 10 + v.p[1], y = 2 + v.p[2], z = -5 + v.p[3] }, cam_dir = { x = d[1], y = d[2], z = d[3] }, cam_top = { x = n[1], y = n[2], z = n[3] }, fov = W.seen_fov or W.fov, time_delta = W.dt, width = W.width, height = W.height }
 end
 axr_main = { weapon_is_zoomed = false }
 actor_menu = {
@@ -367,6 +442,10 @@ function W.drawn()                                          -- the corners in pi
 end
 game = { translate_string = function(id) return W.strings[id] or id end }
 db = { actor = {
+    position = function() return { x = W.x, y = 0, z = W.z } end,
+    get_actor_walk_accel = function() return W.walk_accel end,
+    set_actor_walk_accel = function(_, to) assert(to == to and to >= 0 and to <= 17, "walk accel " .. tostring(to)) W.walk_accel = to end,
+    get_actor_run_coef = function() return 2.1 end,
     get_actor_lookout_coef = function() return W.lean_coef end,
     set_actor_lookout_coef = function(_, to) assert(to == to and to >= 0 and to <= 1, "coef " .. tostring(to)) W.lean_coef = to end,
     alive = function() return not W.dead end,
@@ -382,7 +461,7 @@ db = { actor = {
         W.yaw, W.pitch = deg(y), -deg(p)
     end,
     active_item = function() return W.item and {
-        cast_Weapon = function() return { GetZoomType = function() return W.zoom_type end } end,
+        cast_Weapon = function() return { GetZoomType = function() return W.zoom_type end, IsScopeAttached = function() return W.scoped or false end } end,
         section = function() return W.item end,
         is_weapon = function() return true end,
         weapon_is_grenadelauncher = function() return W.launcher ~= false end,          -- one is attached

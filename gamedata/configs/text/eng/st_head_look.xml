@@ -37,7 +37,7 @@
 		<text>Center key</text>
 	</string>
 	<string id="ui_mcm_head_look_center_key_desc">
-		<text>Press it while you look straight at the screen: that is ahead from then on, until you leave the game.</text>
+		<text>Press it while you look straight at the screen: that is ahead from then on, until you leave the game. How you sit counts from then on too.</text>
 	</string>
 	<string id="ui_mcm_head_look_pause_key">
 		<text>Pause key</text>
@@ -165,6 +165,93 @@
 	<string id="ui_mcm_head_look_lean_full_desc">
 		<text>Tilted this far, the player leans as far as with the key.</text>
 	</string>
+	<string id="ui_mcm_head_look_zooming_heading">
+		<text>Zooming</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom">
+		<text>Lean in to zoom</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_desc">
+		<text>Lean toward the screen and the view zooms in, the further the closer, with the sights or a scope up too. The gun and its sights grow with everything else. The mouse slows down with it. Together with the button of Free Zoom the stronger of the two counts.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_start">
+		<text>The zoom begins at (cm)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_start_desc">
+		<text>So far toward the screen from where you usually sit. That is learned in the first second of a game; the center key learns it anew.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_full">
+		<text>All of the zoom at (cm)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_full_desc">
+		<text>Leaning this far in gives all of it.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_most">
+		<text>Field of view left at full zoom (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_most_desc">
+		<text>Less is closer. 61 is what Free Zoom in GAMMA has.</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_back">
+		<text>Field of view when you lean back (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_zoom_back_desc">
+		<text>Lean back in your chair, as far as for all of the zoom, and you see a little more. 100 turns this off.</text>
+	</string>
+	<string id="ui_mcm_head_look_rising_heading">
+		<text>Sitting up and down</text>
+	</string>
+	<string id="ui_mcm_head_look_rise">
+		<text>Your height moves your eyes</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_desc">
+		<text>Sit up and the player's eyes go up a little, sink into your chair and they go down. The gun comes along, and shots go where you aim. It doesn't hide the player: that takes a crouch.</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_strength">
+		<text>How much of the way counts (%)</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_strength_desc">
+		<text>At 50, your head going up by 6 cm raises the eyes by 3.</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_most">
+		<text>At most (cm)</text>
+	</string>
+	<string id="ui_mcm_head_look_rise_most_desc">
+		<text>The eyes never go farther up or down than this.</text>
+	</string>
+	<string id="ui_mcm_head_look_tracker_heading">
+		<text>The tracker</text>
+	</string>
+	<string id="ui_mcm_head_look_edge">
+		<text>Hold the view at the edge (degrees)</text>
+	</string>
+	<string id="ui_mcm_head_look_edge_desc">
+		<text>An eye tracker misreads a face at the edge of what it sees, and the view would swing away. From so many degrees off its middle on, the view stays where it was until your face is back. An Eye Tracker 5 needs 16. Raise it for a camera that sees wider. 0 turns this off.</text>
+	</string>
+	<string id="ui_mcm_head_look_stepping_heading">
+		<text>Stepping aside</text>
+	</string>
+	<string id="ui_mcm_head_look_step">
+		<text>Shift your body to step out</text>
+	</string>
+	<string id="ui_mcm_head_look_step_desc">
+		<text>Shift your upper body to the left or right and the player steps out that way, as far as you shift, and stays there. Come back, and the player is back on the same spot. It is a lean with the feet, and goes together with one. Tilting or turning your head doesn't count. A movement key you press always wins.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_start">
+		<text>Steps begin at (cm)</text>
+	</string>
+	<string id="ui_mcm_head_look_step_start_desc">
+		<text>Smaller shifts do nothing. Raise it if you step out without meaning to, or press the center key when you have sat down differently.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_full">
+		<text>Longest step at (cm)</text>
+	</string>
+	<string id="ui_mcm_head_look_step_full_desc">
+		<text>Shifted this far, the player stands as far out as the next slider says.</text>
+	</string>
+	<string id="ui_mcm_head_look_step_far">
+		<text>Longest step (cm in the game)</text>
+	</string>
 	<string id="ui_mcm_head_look_own_heading">
 		<text>My own feel</text>
 	</string>
@@ -218,6 +305,15 @@
 	</string>
 	<string id="ui_mcm_head_look_invert_roll">
 		<text>Swap the tilt</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_side">
+		<text>Swap the body's left and right</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_near">
+		<text>Swap leaning in and out</text>
+	</string>
+	<string id="ui_mcm_head_look_invert_up">
+		<text>Swap sitting up and down</text>
 	</string>
 	<string id="st_head_look_centered">
 		<text>Head Look: this is straight ahead now</text>

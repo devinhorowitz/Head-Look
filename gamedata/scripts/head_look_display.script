@@ -10,9 +10,18 @@ end
 -- the readout's two halves: what comes in, and what the view does with it
 local SIGHTS = { [0] = "the sights", "the gun tilted", "the launcher" }
 
+local function body()
+    local side, near, up = head_look_body.side, head_look_body.near, head_look_body.up
+    local text = string.format("; body %s %s %s cm", angle(side, "L", "R"), angle(near, "back ", "in "), angle(up, "down ", "up "))
+    local zoom, step = head_look_zoom.strength(), head_look_step.reach()
+    if math.abs(zoom - 1) > 0.005 then text = text .. string.format(", zoom x%.2f", zoom) end
+    if step ~= 0 then text = text .. string.format(", step %s%.0f cm", step < 0 and "L" or "R", math.abs(step) * 100) end
+    return text
+end
+
 local function lines(name, rate, pose, center, view, w, why, seen, sights)
     local head = name and string.format("%s, %d changes a second, head %s %s %s", name, rate, angle(pose.yaw - center.yaw, "L", "R"),
-        angle(pose.pitch - center.pitch, "D", "U"), angle(pose.roll - center.roll, "l", "r")) or "no tracker"
+        angle(pose.pitch - center.pitch, "D", "U"), angle(pose.roll - center.roll, "l", "r")) .. (pose.side and body() or "") or "no tracker"
     local turn = why or w == 0 and "at rest" or string.format("view %s %s %s", angle(view.yaw * w, "L", "R"), angle(view.pitch * w, "D", "U"),
         angle(view.roll * w, "l", "r"))
     if seen then

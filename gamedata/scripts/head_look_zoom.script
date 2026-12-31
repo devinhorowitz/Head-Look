@@ -1,0 +1,179 @@
+--[[
+    Head Look: lean toward the screen and the view zooms in, as you do to see something better. Lean back,
+    and it widens a little. head_look.script says when.
+
+    The game has a number for its field of view, "fov", and GAMMA's Free Zoom changes it while its button is down. This
+    uses the same one, in small steps, and the mouse's speed with it, as Free Zoom does, so the aim doesn't get jumpy.
+
+    The gun is drawn with a field of view of its own, so it would keep its size while everything behind it grows, as with a
+    pair of binoculars in front of it. It is brought closer by as much as the rest: with "hud_fov", or, for the guns that
+    have a number of their own in their files, with "hud_fov_aim_factor", which counts only while the sights are up.
+
+    All these numbers are the player's, and other scripts read them, change them for a moment and put them back: the kick of
+    a shot, a talk, Free Zoom. So while they are borrowed, those scripts go on seeing and setting the numbers without
+    the zoom, and the zoom lies on top: see install(). They are given back before the game's menu opens, because the
+    game saves its settings there.
+]]
+
+local EASE = 0.25               -- seconds from no zoom to all of it, at the least
+local STEP = 0.03               -- degrees: a smaller change isn't worth a command
+local TINY = { fov = 0.002, mouse_sens = 0.00001, hud_fov = 0.00001, hud_fov_aim_factor = 0.00001 }
+local ALL = { "fov", "mouse_sens", "hud_fov", "hud_fov_aim_factor" }
+local GUN = { "hud_fov", "hud_fov_aim_factor" }
+local GUN_STEP = 0.0003         -- a change of theirs that isn't worth a command
+
+local own = {}                  -- "fov" and the others as they are without the zoom, while they are borrowed
+local wrote = {}                -- and as they were set here
+local amount, most = 0, 1       -- how much of the zoom there is, from 0 to 1; the share of the field of view that is left at 1
+local wide = 1                  -- below 0 the player leans back: the share of it there is at -1
+local get, exec                 -- the game's own two functions
+local shown, coming             -- the field of view as it was set when this frame began, and as it is from this frame on; nil if that is the same
+
+-- What is left of the field of view. Free Zoom's button may be down as well: then the stronger of the two counts, not both,
+-- and whoever holds it down doesn't want to see more.
+local function share()
+    if amount < 0 then return head_look_compat.focus() < 1 and 1 or 1 - (wide - 1) * amount end
+    local mine = 1 - (1 - most) * amount
+    return math.min(1, mine / head_look_compat.focus())
+end
+
+-- How many times closer things look, by the field of view: 1 without a zoom, less if the player leans back
+function strength()
+    return own.fov and math.tan(math.rad(own.fov) / 2) / math.tan(math.rad(wrote.fov) / 2) or 1
+end
+
+local held                      -- the gun's own numbers, from head_look_camera.script; nil: empty hands
+local drawn, drawn_of           -- the field of view it is drawn with, in degrees, and which gun that is: the engine takes a moment
+
+-- Near a wall the engine draws the gun larger, by a fixed number off its field of view (CHudItem::GetTargetHudFov, g_nearwall 1).
+-- With the zoom's smaller number that is far too much. So it is known here, and the zoom enlarges what is left.
+local taken = 0
+local function near_wall()
+    if not (held and held.nearwall_target_hud_fov and level.get_target_dist) then return 0 end
+    local console = get_console()
+    if console:get_integer("g_nearwall") ~= 1 or console:get_integer("g_nearwall_trace") ~= 0 then return 0 end
+    local from, to = held.nearwall_dist_min, held.nearwall_dist_max
+    local ahead = level.get_target_dist()
+    if to <= from then return 0 end
+    return held.nearwall_target_hud_fov * (1 - (math.max(from, math.min(to, ahead)) - from) / (to - from))
+end
+
+-- what a number should be now
+local function goal(name)
+    if name == "fov" then return math.max(5, own.fov * share()) end
+    if name == "mouse_sens" then return own.mouse_sens * share() end
+    if name == "hud_fov" then
+        local more = held and held.more or 0
+        local fov = (own.hud_fov + more - taken) * 83
+        return fov > 0 and math.max(0.1, math.min(1, head_look_math.closer(fov, strength()) / 83 - more + taken)) or own.hud_fov
+    end
+    if not (held and held.own) or held.aimed <= 0 then return own.hud_fov_aim_factor end
+    local part = own.hud_fov_aim_factor > 0 and own.hud_fov_aim_factor * held.aimed or 1        -- 0 is off, the same as 1
+    local fov = (held.own + held.more - taken) * 83 * part
+    if fov <= 0 then return own.hud_fov_aim_factor end
+    return part * head_look_math.closer(fov, strength()) / fov / held.aimed
+end
+
+local refused = {}              -- numbers this engine doesn't have: they are left alone
+
+local function set(name)
+    if refused[name] or not own[name] then return end
+    local to = goal(name)
+    exec(string.format("%s %.6f", name, to))
+    wrote[name] = get(2, name)
+    if name ~= "fov" and name ~= "mouse_sens" and math.abs((wrote[name] or -1) - to) > 0.01 then refused[name], own[name] = true, nil end
+    if name == "fov" then coming = wrote.fov end
+end
+
+-- From the first zoom on, get_console_cmd and exec_console_cmd of _g.script go through here, for every script.
+local function install()
+    if get then return end
+    get, exec = _G.get_console_cmd, _G.exec_console_cmd
+    _G.get_console_cmd = function(kind, name, ...)
+        if kind == 2 and own[name] then return own[name] end
+        return get(kind, name, ...)
+    end
+    _G.exec_console_cmd = function(cmd, ...)
+        if own.fov and type(cmd) == "string" then
+            local name, to = string.match(cmd, "^%s*([%a_]+)%s+([%d%.]+)%s*$")
+            if name and own[name] and tonumber(to) then
+                own[name] = tonumber(to)
+                return set(name)
+            end
+        end
+        return exec(cmd, ...)
+    end
+end
+
+-- as the engine has it, with the zoom; 0 if it doesn't know it
+local function get_real(name)
+    return not refused[name] and (get or get_console_cmd)(2, name) or 0
+end
+
+-- For as long as the menu is open: after it the zoom is where it was, or the picture would jump out and in again.
+function lend_back()
+    if not own.fov then return end
+    local back = own
+    coming, own = back.fov, {}
+    for _, name in ipairs(ALL) do
+        if back[name] then exec(string.format("%s %.6f", name, back[name])) end
+    end
+end
+
+function give_back()
+    amount = 0
+    lend_back()
+end
+
+local function zoom(reach, left, back, dt)
+    shown, coming = own.fov and wrote.fov or get_console_cmd(2, "fov"), nil
+    local goal_now = head_look_math.smoothstep(math.abs(reach))
+    amount, most, wide = head_look_math.toward(amount, reach < 0 and -goal_now or goal_now, dt / EASE), left, back
+    if amount == 0 then return give_back() end
+    if not own.fov then
+        install()
+        for _, name in ipairs(ALL) do own[name] = not refused[name] and get(2, name) or nil end
+        for _, name in ipairs(ALL) do set(name) end
+        return
+    end
+    -- a script that asks the console itself, past _g.script, has set one: that is the number without the zoom now
+    local other = false
+    for name, tiny in pairs(TINY) do
+        local now = own[name] and get(2, name)
+        if now and math.abs(now - wrote[name]) > tiny then own[name], other = now, true end
+    end
+    if other or math.abs(math.max(5, own.fov * share()) - wrote.fov) > STEP then
+        set("fov")
+        set("mouse_sens")
+    end
+    for _, name in ipairs(GUN) do
+        if own[name] and (other or math.abs(goal(name) - wrote[name]) > GUN_STEP) then set(name) end
+    end
+end
+
+-- Once a frame, whether there is a zoom or not. reach: how far the player leans in, from 0 to 1, or back, to -1;
+-- left: the share of the field of view that a full lean in leaves; back: and the one of a full lean back, 1 or more.
+function follow(actor, reach, left, back, dt)
+    local fov
+    fov, held = head_look_camera.gun_fov(actor)
+    local ok, off = pcall(near_wall)
+    taken = ok and off or 0
+    zoom(reach, left, back, dt)
+    if not fov then drawn = nil return end
+    if not held.own then fov = (get_real("hud_fov") + held.more) * 83 end
+    local part = axr_main.weapon_is_zoomed and get_real("hud_fov_aim_factor") * held.aimed or 0
+    fov = math.max(1, fov - taken * 83)
+    if part > 0 then fov = fov * part end
+    if held.section ~= drawn_of or not drawn then drawn, drawn_of = fov, held.section end
+    drawn = drawn + (fov - drawn) * math.min(1, held.speed * (tonumber(device().time_delta) or dt * 1000) / 1000)        -- as CHudItem::OnFrame does
+end
+
+-- The gun's field of view as it is drawn, or as it was asked for if that isn't known.
+function gun_fov(fov) return drawn or fov end
+
+-- The picture's field of view is known only once it is drawn, and the gun has to fit the one that comes. now: the one of
+-- the last picture. A scope has its own, which the zoom doesn't change.
+function next_fov(now)
+    if coming and shown and math.abs(now - shown) < 0.01 then return coming end
+    return now
+end

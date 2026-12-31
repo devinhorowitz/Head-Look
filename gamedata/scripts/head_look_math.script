@@ -48,6 +48,22 @@ function above_arms(yaw, pitch, down, left)
     return yaw, pitch
 end
 
+-- How far along x is from one value to the other, from 0 to 1.
+function reach(x, from, to)
+    return max(0, min(1, (x - from) / max(1, to - from)))
+end
+
+-- Where the body is, from where the face is, both to the right, toward the screen and up, in cm. The face is ABOVE and AHEAD
+-- of the point it turns around, so it moves when the head only turns. Measured with an Eye Tracker 5: docs/HOW-IT-WORKS.md.
+local ABOVE, AHEAD = 14, 10
+function torso(side, near, up, yaw, pitch, roll)
+    yaw, pitch, roll = rad(yaw), rad(pitch), rad(roll)
+    side = side - AHEAD * sin(yaw) * cos(pitch) - ABOVE * sin(roll) * cos(pitch)
+    near = near - AHEAD * (cos(yaw) * cos(pitch) - 1) + ABOVE * sin(pitch)
+    up = up - ABOVE * (cos(roll) * cos(pitch) - 1)                      -- a nod lowers the face by less than AHEAD would say
+    return side, near, up
+end
+
 -- Turns the first value toward the second, at most by so much.
 function toward(at, goal, step)
     return at < goal and min(goal, at + step) or max(goal, at - step)
@@ -88,6 +104,11 @@ local function plus(a, k, b) return { a[1] + k * b[1], a[2] + k * b[2], a[3] + k
 
 -- How much further from the middle of the screen the gun is drawn than it is. The game draws the gun
 -- with a narrower field of view than the world; both in degrees.
+-- the field of view that shows things so many times as large, which is smaller than fov / times
+function closer(fov, times)
+    return math.deg(2 * math.atan(tan(rad(fov) / 2) / times))
+end
+
 function gun_ratio(world_fov, gun_fov)
     return tan(rad(world_fov) / 2) / tan(rad(gun_fov) / 2)
 end

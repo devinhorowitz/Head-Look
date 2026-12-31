@@ -1,6 +1,6 @@
 """Draws what head_look_head.script puts on screen into a PNG, to look at without the game: needs Pillow.
 
-    python tools/show_head.py out.png yaw,pitch,roll [yaw,pitch,roll ...]
+    python tools/show_head.py out.png yaw,pitch,roll[,side,near] [...]        side and near in cm
 """
 import os
 import sys

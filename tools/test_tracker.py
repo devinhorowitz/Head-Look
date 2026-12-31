@@ -34,7 +34,7 @@ MUTANTS = {
     "lets go at once": (CORE, "local HOLD_MS = 1500", "local HOLD_MS = 0"),
     "never lets go": (CORE, "return reader ~= nil and now - seen_at <= HOLD_MS", "return true"),
     "a broken reader stops the mod": (CORE, "local ok, there = pcall(r.poll, pose, now)", "local ok, there = true, r.poll(pose, now)"),
-    "swapping doesn't work": (CORE, 'if s["invert_" .. axis] then x = -x end', ""),
+    "swapping doesn't work": (CORE, 'if x and s["invert_" .. axis] then return -x end', ""),
 }
 
 
@@ -44,7 +44,7 @@ def layout():
     check("the count first", v[0] == 7)
     near("to the right is minus", v[3], -1.5708, 1e-4)
     near("up is minus", v[4], -1.5708, 1e-4)
-    near("millimeters", v[6], 10, 1e-6)
+    near("millimeters, and to the right is minus", v[6], -10, 1e-6)
 
 
 def directions():

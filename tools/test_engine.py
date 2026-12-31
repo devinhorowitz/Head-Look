@@ -24,7 +24,7 @@ FILES = ("yaw", "pitch", "yaw", "pitch", "roll")
 
 def pretend_camera():
     """Sixty cases, worked out by the engine's own matrices, and by the pretend game."""
-    g = Game()
+    g = Game(setup="W.ini['wpn_ak74.nearwall_speed_mod'] = 1e6")     # the gun has its new size at once
     files = turns()
     for case in json.load(open(os.path.join(HERE, "engine", "numbers.json"))):
         pitch, world, hud, *strength = case["in"]
@@ -54,7 +54,7 @@ def any_view():
     """Any turn of the head, from any aim, with any two fields of view: the view is where it was asked for,
     the horizon is level but for the tilt, and the gun is drawn at the aim, where its shots go."""
     random.seed(3)
-    g = Game()
+    g = Game(setup="W.ini['wpn_ak74.nearwall_speed_mod'] = 1e6")     # the gun has its new size at once
     solve = g.lua.globals().head_look_camera
     for _ in range(300):
         up, yaw = random.uniform(-70, 70), random.uniform(-75, 75)
@@ -63,6 +63,7 @@ def any_view():
         g.set(yaw=0, pitch=up, fov=random.uniform(50, 90), hud_fov=random.uniform(0.3, 0.6), aimpos=True)
         for _ in range(12):
             g.w.now += 16
+            g.lua.globals().head_look_zoom.follow(g.lua.globals().db.actor, 0, 1, 1, 0.016)
             solve.turn(g.lua.globals().db.actor, yaw, pitch, roll, True)
             g.w.camera()
         look, seen = g.look, (up, yaw, pitch, roll)

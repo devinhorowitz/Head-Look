@@ -24,11 +24,13 @@ SIZE = struct.calcsize(LAYOUT)
 NAME = "FT_SharedMem"
 
 
-def heap(count, yaw=0.0, pitch=0.0, roll=0.0, x=0.0, y=0.0, z=0.0):
-    """The memory for a pose in degrees (right, up and a tilt to the right positive) and centimeters.
-    The signs are those of freetrack::pose in proto-ft/ftnoir_protocol_ft.cpp: left and down are positive."""
-    r = [math.radians(-yaw), math.radians(-pitch), math.radians(-roll), x * 10, y * 10, z * 10]
-    return struct.pack(LAYOUT, count & 0xFFFFFFFF, 100, 250, *r, *r, *[0.0] * 8, 0, b"\0" * 8, 0)
+def heap(count, yaw=0.0, pitch=0.0, roll=0.0, x=0.0, y=0.0, z=0.0, blind=False):
+    """The memory for a pose in degrees (right, up and a tilt to the right positive) and centimeters (right, up and
+    toward the screen positive). The signs are those of freetrack::pose in proto-ft/ftnoir_protocol_ft.cpp, and for
+    the place those an Eye Tracker 5 gives, measured on 2026-12-31: left and away from the screen are positive.
+    blind: no face is seen. An Eye Tracker 5 then says zero for everything, and OpenTrack's own numbers go on."""
+    r = [math.radians(-yaw), math.radians(-pitch), math.radians(-roll), -x * 10, y * 10, -z * 10]
+    return struct.pack(LAYOUT, count & 0xFFFFFFFF, 100, 250, *r, *([0.0] * 6 if blind else r), *[0.0] * 8, 0, b"\0" * 8, 0)
 
 
 def pose(move, t):
