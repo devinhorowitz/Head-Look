@@ -163,7 +163,9 @@ One at a time, then together. docs/BODYCAM.md says what to expect of each.
 
 - [ ] Zone Bodycam: the lens while the head turns, the crosshair, the markers.
 - [ ] Bodycam Collection.
-- [ ] The bodycam engine: the `ready` line says `bodycam engine, camera classic` (or `reference`) and `feel bodycam`.
+- [x] The bodycam engine: the `ready` line says `bodycam engine, camera classic` (or `reference`) and `feel bodycam`.
+      Devin played ten minutes on Bodycam 0.4.2 with 0.3.1 on 2026-12-30: works as expected. The bodycam effect and Head Look
+      together felt a bit strong, so Bodycam's own mouse smoothing went from 33.4 to 45 ms. Nothing changed in Head Look.
 - [ ] There, raise the sights while you look aside: the picture stands still. (2026-12-30, in a run by a test script: it swung
       by up to 8 degrees, and by less than one with the engine's queue. The mod uses that now; this version hasn't run yet.)
 - [ ] There, steps 2 to 4 again. **Does the gun still point where the shots go?**

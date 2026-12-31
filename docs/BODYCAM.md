@@ -2,7 +2,8 @@
 
 What the popular bodycam mods do with the camera and the gun, and what that means for Head Look. Read in
 December 2026. Numbers of downloads and votes are from the pages as search engines had them then, so they are
-older than they look. Of these, only the bodycam engine was run with Head Look so far, by a test script on 2026-12-30.
+older than they look. Of these, only the bodycam engine was run with Head Look so far, by a test script
+and by Devin for ten minutes, both on 2026-12-30.
 
 ## What it changed in Head Look
 
