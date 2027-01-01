@@ -89,6 +89,13 @@ twice, so 0.3 seconds without a change mean the same. After 1.5 seconds unseen
 (`UNSEEN_FOR`) the lean and the zoom end and the player steps back, so nobody is left in the open. How the player sits is
 kept for 30 seconds: after that they may have got up, and it is learned anew.
 
+A hand on its way to the tracker is a face to it until the end. In a recording of 2026-12-31 it turned the head by 70
+degrees within half a second, or brought it 14 cm closer within 0.15 seconds, and that was the last pose there was. Quick real peeks that
+ended in a lost face turned it by up to 41 degrees. So when the tracker has said nothing for 0.1 seconds and the last moments moved
+by more than 55 degrees or 11 cm, a lean, a zoom, a step and the height go back to what they were 0.7 seconds earlier, if that is less
+(`head_look_edge.before`). The view stays. Its age is counted by the tracker's own values, because OpenTrack's go on
+creeping for seconds.
+
 Nobody sits still either: the body drifts by a centimeter or so all the time. So the place is pulled along with 1 cm of slack
 (`SLACK` in `head_look_body.script`), and a zoom on its edge no longer breathes. A step waits for 12 cm of difference.
 

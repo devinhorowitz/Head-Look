@@ -12,13 +12,14 @@
         poll(pose, now) puts yaw, pitch and roll into pose, in degrees, with right, up and a tilt to the
                         right positive, and returns true; or returns false if no pose is coming in.
                         Where the head is may come too, in cm: side to the right, near toward the screen, up, from
-                        wherever; and lost = true if the tracker doesn't see the face just now
+                        wherever; and lost = true if the tracker doesn't see the face just now, and still: for how many
+                        seconds the tracker itself has said nothing new, if poses go on without it
         sends()         may be left out: is a program sending right now? For the options page, while the game's
                         clock stands still. Without it, poll is asked
         demo            true for the pretend head, which is asked only if the option is on
 ]]
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 DEFAULTS = {                    -- the options page takes them from here
     on = true,
@@ -118,7 +119,7 @@ end
 
 local function ask(r, now)
     if r.broken or (r.demo or false) ~= s.demo then return false end
-    if r ~= reader then pose.side, pose.near, pose.up, pose.lost, pose.own = nil, nil, nil, nil, nil end
+    if r ~= reader then pose.side, pose.near, pose.up, pose.lost, pose.own, pose.still = nil, nil, nil, nil, nil, nil end
     local ok, there = pcall(r.poll, pose, now)
     if not ok then
         r.broken = true
@@ -356,6 +357,14 @@ local own                       -- does the head's place come from the tracker i
 local unseen = 0                -- for how many seconds the tracker hasn't seen the face
 local told, quiet = nil, 0      -- the sum of what it told last, and for how many seconds there hasn't been another
 local doubted = false           -- was the last pose one that no head could reach
+local judged = false            -- has that been asked since the last pose
+local before = nil              -- the face is gone, and the last of it was an arm: what the head did before that
+local came = {}
+
+-- as far as x, but no farther than it was
+local function within(x, was)
+    return x > 0 and max(0, min(x, was)) or min(0, max(x, was))
+end
 
 local function on_update()
     local actor, now = db.actor, time_global()
@@ -390,6 +399,13 @@ local function on_update()
     else
         quiet = quiet + dt
     end
+    local still = fresh and pose.still or quiet
+    if still <= BLINK then
+        before, judged = nil, false
+    elseif not judged then
+        before, judged = head_look_edge.before(s.edge), true
+    end
+    local says_yaw, says_near = pose.yaw, pose.near
     if fresh then
         if not pose.lost then                                           -- a pose that only repeats is no evidence of where the head is
             local ok = head_look_edge.sane(pose, s.edge, now)
@@ -403,18 +419,26 @@ local function on_update()
         end
     end
     local body = head_look_body
+    if fresh and still == 0 then
+        came.tilt, came.side, came.close, came.up = tilt, body.side, body.near, body.up
+        head_look_edge.remember(says_yaw, says_near, now, came)
+    end
+    local lean, side, close, up = tilt, body.side, body.near, body.up
+    if before then
+        lean, side, close, up = within(lean, before.tilt), within(side, before.side), within(close, before.close), within(up, before.up)
+    end
     local seen_lately = not why and unseen < UNSEEN_FOR
-    local leans = s.zoom and seen_lately and head_look_math.reach(abs(body.near), s.zoom_start, s.zoom_full) or 0
-    extra("zoom", head_look_zoom.give_back, head_look_zoom.follow, actor, body.near < 0 and -leans or leans, s.zoom_most, s.zoom_back, dt)
-    local rise = head_look_rise.follow(s.rise and seen_lately and body.up or 0, s.rise_strength, s.rise_most, dt)
-    if s.lean and not why and unseen < UNSEEN_FOR and not head_look_lean.makes_way(tilt, s.lean_start, now) and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
-        head_look_lean.follow(actor, tilt, s.lean_start, s.lean_full)
+    local leans = s.zoom and seen_lately and head_look_math.reach(abs(close), s.zoom_start, s.zoom_full) or 0
+    extra("zoom", head_look_zoom.give_back, head_look_zoom.follow, actor, close < 0 and -leans or leans, s.zoom_most, s.zoom_back, dt)
+    local rise = head_look_rise.follow(s.rise and seen_lately and up or 0, s.rise_strength, s.rise_most, dt)
+    if s.lean and not why and unseen < UNSEEN_FOR and not head_look_lean.makes_way(lean, s.lean_start, now) and floor(level.actor_moving_state() / SPRINT) % 2 == 0 then
+        head_look_lean.follow(actor, lean, s.lean_start, s.lean_full)
     else
         head_look_lean.let_go(actor)
     end
     -- a step only while the tracker sees the player: nobody walks off because the last pose was to the side
     if s.step and not why and fresh and not pose.lost then
-        extra("steps", head_look_step.give_back, head_look_step.follow, actor, body.side, s.step_start, s.step_full, s.step_far, dt)
+        extra("steps", head_look_step.give_back, head_look_step.follow, actor, side, s.step_start, s.step_full, s.step_far, dt)
     elseif s.step and unseen >= UNSEEN_FOR and not why_not(actor) then
         extra("steps", head_look_step.give_back, head_look_step.follow, actor, 0, s.step_start, s.step_full, s.step_far, dt)     -- nobody is left in the open
     else

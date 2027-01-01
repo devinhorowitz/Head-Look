@@ -16,7 +16,7 @@ MUTANTS = {
     "jumps": (RISE, "math.max(-FASTEST * dt, math.min(FASTEST * dt, step))", "(goal - at)"),
     "never quite back": (RISE, "    if math.abs(goal - at) < DONE then at = goal end\n", ""),
     "always a little in the camera": (RISE, "    if math.abs(goal) < DONE then goal = 0 end ", ""),
-    "stays up without a face": (CORE, "s.rise and seen_lately and body.up", "s.rise and body.up"),
+    "stays up without a face": (CORE, "s.rise and seen_lately and up", "s.rise and up"),
     "the center key forgets it": (BODY, "    side, near, up = 0, 0, 0\n    center", "    side, near = 0, 0\n    center"),
     "a wrong reading lifts": (EDGE, ' or far("up", move)', ""),
     "takes the height along to the next game": (CORE, "    head_look_rise.forget()\n", ""),

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — 2026-12-31
+
+- **An arm in front of the tracker no longer leans you or zooms in.** The tracker takes it for a head that turns far in no
+  time, or comes closer, and then sees nobody. With programs that go on sending that last pose, you leaned or zoomed for up to two seconds.
+  Now a lean or a zoom goes back at once to what it was before the arm. A real one still stays when your face is lost for a moment.
+- **Your face is found again more gently** with such programs: the view glides there, as it already did with others.
+
 ## 1.0.0 — 2026-12-31
 
 The game now answers to all six ways a head can move: turning, nodding, tilting, to the side, up and down, and in and out.

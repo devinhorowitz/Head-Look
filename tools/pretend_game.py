@@ -86,6 +86,7 @@ class Game:
             self.drift = max(0, min(1, self.drift + (gone if self.blind else -gone) / self.glides))         # OpenTrack smooths: 0.15 s there, and back
             for k in zero:
                 now[k] = now.get(k, 0) + (zero[k] - now.get(k, 0)) * self.drift
+            self.creep = self.creep + (0.5 - self.creep) * min(1, gone / 700) if self.lost else 0
             data = fake_tracker.heap(self.count, **now, blind=True) if self.blind else self.half(now)
             ctypes.memmove(self.memory, data, fake_tracker.SIZE)
 
@@ -103,12 +104,15 @@ class Game:
     def half(self, now):
         """The face is seen: the tracker's own values are right at once, OpenTrack's a little later."""
         v = list(struct.unpack(fake_tracker.LAYOUT, fake_tracker.heap(self.count, **now)))
+        if self.lost:                                       # the tracker's own values stand still, but OpenTrack's go on to them for seconds (recorded 2026-12-31)
+            v[3] -= math.radians(self.creep)
         if self.drift > 0:
             v[9:15] = struct.unpack(fake_tracker.LAYOUT, fake_tracker.heap(0, **{**self.pose, "x": self.pose.get("x", 0) + self.noise}))[9:15]
         return struct.pack(fake_tracker.LAYOUT, *v)
 
     glides = 150                                            # ms; farther turns took it 240 (2026-12-31)
     blind, drift, sent = False, 0, 0                                 # blind: no face either, and the tracker says zero for everything, as an Eye Tracker 5 does
+    creep = 0                                               # degrees
     noise, lost = 1e-4, False                               # lost: the tracker doesn't see the face, and OpenTrack repeats itself
 
     def head(self, yaw=0, pitch=0, roll=0, side=0, near=0, up=0):

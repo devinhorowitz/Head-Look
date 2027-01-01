@@ -19,7 +19,7 @@ MUTANTS = {
     "a short stutter is none": (CORE, "or gap >= HITCH_MS and gap > HITCH * last_gap", ""),
     "rushes to the new center": (CORE, "    glides = 1\n    head_look_body.forget()", "    head_look_body.forget()"),
     "glides all the time": (CORE, "if quiet > BLINK then glides = 1 end", "glides = 1"),
-    "leans out again on return": (CORE, "head_look_lean.follow(actor, tilt,", "head_look_lean.follow(actor, head.roll,"),
+    "leans out again on return": (CORE, "head_look_lean.follow(actor, lean,", "head_look_lean.follow(actor, head.roll,"),
     "the menu ends the zoom": (CORE, "head_look_zoom.lend_back()", "head_look_zoom.give_back()"),
     "the zoom ignores walls": (ZOOM, "    taken = ok and off or 0\n", "    taken = 0\n"),
     "a wall in every mode": (ZOOM, 'console:get_integer("g_nearwall") ~= 1 or', ""),
@@ -49,6 +49,17 @@ MUTANTS = {
     "holds on to a stale pose": (CORE, "        if not pose.lost then                                           -- a pose", "        if true then                                                    -- a pose"),
     "believes a wrong turn": (EDGE, "local TURN, TURN_FREE = 400, 5", "local TURN, TURN_FREE = 1e9, 5"),
     "believes a wrong place": (EDGE, "local MOVE, MOVE_FREE = 150, 3", "local MOVE, MOVE_FREE = 1e9, 3"),
+    "believes an arm's turn": (EDGE, "local SWUNG, SWING_MS = 55,", "local SWUNG, SWING_MS = 1e9,"),
+    "takes a quick peek for an arm": (EDGE, "local SWUNG, SWING_MS = 55,", "local SWUNG, SWING_MS = 35,"),
+    "believes an arm's place": (EDGE, "local CAME, CAME_MS = 11,", "local CAME, CAME_MS = 1e9,"),
+    "takes any lean in for an arm": (EDGE, "local CAME, CAME_MS = 11, 150", "local CAME, CAME_MS = 11, 1e9"),
+    "goes by the arm's first moments": (EDGE, "local BEFORE_MS = 700", "local BEFORE_MS = 200"),
+    "forgets the lean before the arm": (CORE, "    return x > 0 and max(0, min(x, was)) or min(0, max(x, was))", "    return 0"),
+    "asks OpenTrack's own numbers": (CORE, "local still = fresh and pose.still or quiet", "local still = quiet"),
+    "an arm for ever": (CORE, "before, judged = nil, false", "judged = false"),
+    "rushes back from a held pose": (READER, "far > math.rad(FAR) then blind = now end", "false then end"),
+    "waits though the head is still there": (READER, "GONE_MS, FAR = 150, 10", "GONE_MS, FAR = 150, 0"),
+    "a stutter is a lost face": (READER, "and now - polled < GONE_MS and far", "and far"),
     "never believes it": (EDGE, "local t = (now - sure.at) / 1000", "local t = 0"),
 }
 ALL = {"step": True}
@@ -127,6 +138,95 @@ def a_hand_over_the_tracker():
     g.run(1000)
     for f in g.frames(at):
         check("it flickers, nothing moves", abs(f["x"] - x) < 0.02 and abs(f["lean"] - lean) < 1, f["x"], f["lean"])
+
+
+def sweep(g, ms, to, by=33, **start):
+    """The tracker says a pose that goes evenly from start to "to", 30 times a second."""
+    n = max(1, ms // by)
+    for i in range(1, n + 1):
+        g.head(**{k: start.get(k, 0) + (v - start.get(k, 0)) * i / n for k, v in to.items()}).run(by)
+    return g
+
+
+def an_arm_over_the_tracker():
+    """An arm on its way to the tracker is taken for a head that turns far in no time, or comes nearer. Then there is no face
+    (an Eye Tracker 5 with OpenTrack holding the last pose, 2026-12-31)."""
+    for how in ("face", "zeros"):
+        for side in (-1, 1):
+            g = Game(options=ALL).run(1000)
+            sweep(g, 400, dict(yaw=-70 * side, roll=21 * side))
+            g.lost, g.blind = how == "face", how == "zeros"
+            g.run(550)
+            at = len(g.w.trace)
+            g.run(3000)
+            check(how + ": no lean by an arm", all(abs(f["lean"]) < 0.5 for f in g.frames(at)), max(abs(f["lean"]) for f in g.frames(at)))
+            check(how + ": the view stays", abs(g.look.view_yaw - g.w.yaw) > 20, g.look.view_yaw)
+            g.lost = g.blind = False
+            g.head(roll=20 * side).run(1500)
+            check(how + ": the face is back, and leans", g.w.lean * side > 5, g.w.lean)
+        g = Game(options=ALL).run(1000)
+        sweep(g, 99, dict(near=16))
+        g.lost, g.blind = how == "face", how == "zeros"
+        g.run(900)
+        at = len(g.w.trace)
+        g.run(2000)
+        check(how + ": no zoom by an arm", all(abs(f["fov"] - 75) < 1.5 for f in g.frames(at)), min(f["fov"] for f in g.frames(at)))
+        # who leaned before the arm came goes on leaning, and the zoom stays
+        g = peeking()
+        lean = g.w.lean
+        sweep(g, 400, dict(PEEK, yaw=-62, roll=32), **PEEK)
+        g.lost, g.blind = how == "face", how == "zeros"
+        g.run(500)
+        at = len(g.w.trace)
+        g.run(400)
+        check(how + ": leans as before the arm", all(abs(f["lean"] - lean) < 2 for f in g.frames(at)), lean, g.w.lean)
+        g = Game().head(near=15).run(2500)
+        fov = g.w.fov
+        check("zoomed in", fov < 70, fov)
+        sweep(g, 400, dict(near=15, yaw=70), near=15)
+        g.lost, g.blind = how == "face", how == "zeros"
+        g.run(600)
+        check(how + ": zooms as before the arm", abs(g.w.fov - fov) < 1.5, g.w.fov, fov)
+
+
+def a_quick_peek_out_of_sight():
+    """The face is lost at the end of a real, quick tilt, and with it the turn is misread by as much as 41 degrees (recorded 2026-12-31)."""
+    for how in ("face", "zeros"):
+        for ms in (300, 500, 700):
+            for yaw in (20, -41):
+                g = Game(options=ALL).run(1000)
+                sweep(g, ms, dict(yaw=yaw, roll=26))
+                g.lost, g.blind = how == "face", how == "zeros"
+                g.run(600)
+                at, lean = len(g.w.trace), g.w.lean
+                g.run(500)
+                check("%s, %d ms: leans on" % (how, ms), lean > 20 and all(abs(f["lean"] - lean) < 3 for f in g.frames(at)), lean, g.w.lean)
+    g = Game(options=ALL).run(1000)
+    sweep(g, 500, dict(near=16))
+    g.lost = True
+    g.run(900)
+    check("a quick look at something: the zoom stays", g.w.fov < 70, g.w.fov)
+    g = Game(options=ALL).run(1000)
+    sweep(g, 400, dict(yaw=60, roll=21))
+    g.run(1000)
+    check("a very quick head that is seen is a head", g.w.lean > 5, g.w.lean)
+
+
+def a_gap_in_the_middle():
+    """The tracker says nothing for a quarter of a second, and the head is about where it was: nothing waits (recorded 2026-12-31)."""
+    g = peeking()
+    g.lost = True
+    g.run(260)
+    g.lost = False
+    x = g.head(**dict(PEEK, yaw=11, roll=13)).run(140).look.view_yaw
+    y = g.run(2000).look.view_yaw
+    z = peeking().look.view_yaw
+    check("it goes on at once", abs(x - z) > 0.4 * abs(y - z), z, x, y)
+    g = Game().run(1000)                                            # it was the game that stood still, not the tracker
+    g.head(yaw=30).set(dt=400).w.frame()
+    x = g.set(dt=16).run(230).look.view_yaw
+    y = g.run(2000).look.view_yaw
+    check("nor after a stutter", x > 0.25 * y, x, y)
 
 
 def one_wrong_reading():
@@ -396,4 +496,4 @@ def stutters():
 
 
 if __name__ == "__main__":
-    run([the_tracker_drops_out, a_hand_over_the_tracker, one_wrong_reading, nobody_sits_still, quick_peeks, beside_a_wall, zoom_at_a_wall, the_view_glides, the_menu_keeps_the_zoom, many_peeks, stutters], MUTANTS)
+    run([the_tracker_drops_out, a_hand_over_the_tracker, an_arm_over_the_tracker, a_quick_peek_out_of_sight, a_gap_in_the_middle, one_wrong_reading, nobody_sits_still, quick_peeks, beside_a_wall, zoom_at_a_wall, the_view_glides, the_menu_keeps_the_zoom, many_peeks, stutters], MUTANTS)

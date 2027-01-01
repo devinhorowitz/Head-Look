@@ -17,13 +17,21 @@ local TURN, TURN_FREE = 400, 5         -- no head turns faster: degrees a second
 local MOVE, MOVE_FREE = 150, 3          -- nor moves faster: cm
 local NEAREST, FARTHEST = 30, 150       -- cm: a tracker that says anything else doesn't count from itself
 
+local SWUNG, SWING_MS = 55, 500         -- degrees within so many ms: an arm on its way to the tracker (70; a head up to 41)
+local CAME, CAME_MS = 11, 150           -- the same for cm toward the screen (an arm 14)
+local BEFORE_MS = 700                   -- that long before the end, nothing was wrong yet
+local EVERY_MS = 25
+
 local gap = { yaw = 0, pitch = 0 }      -- how far what is told is from what the tracker says
 local was = {}                          -- what it said before
 
 local sure = {}                         -- the last pose that could be true, and when that was
 
+local past = {}                         -- the last moments: what the tracker said, and what came of it
+
 function forget()
     sure.at = nil
+    past = {}
     gap.yaw, gap.pitch, was.yaw, was.pitch = 0, 0, nil, nil
 end
 
@@ -42,6 +50,32 @@ function sane(pose, edge, now)
     end
     sure.yaw, sure.pitch, sure.roll, sure.side, sure.near, sure.up, sure.at = pose.yaw, pose.pitch, pose.roll, pose.side, pose.near, pose.up, now
     return true
+end
+
+-- An arm that covers the tracker is taken for a head on its way there: it turns far in no time, or comes nearer. Then the
+-- face is lost, and that wrong pose is the last there is. So the last moments are kept: yaw and near as the tracker says
+-- them, before follow(), and "came", a table with what the player's lean and zoom go by.
+function remember(yaw, near, now, came)
+    local n = #past
+    local new = n < 2 or now - past[n - 1].at >= EVERY_MS
+    local p = new and {} or past[n]                                     -- the last one is always the latest
+    p.yaw, p.near, p.at = yaw, near, now
+    for k, v in pairs(came) do p[k] = v end
+    if new then past[n + 1] = p end
+    while past[2] and now - past[2].at >= BEFORE_MS do table.remove(past, 1) end
+end
+
+-- No face any more: what to go by, if the last moments can't have been a head, or nil if they can.
+function before(edge)
+    local last = past[#past]
+    if not last or edge <= 0 then return nil end
+    local left, right, far = last.yaw, last.yaw, last.near
+    for i = #past, 1, -1 do
+        local p = past[i]
+        if last.at - p.at <= SWING_MS then left, right = math.min(left, p.yaw), math.max(right, p.yaw) end
+        if far and p.near and last.at - p.at <= CAME_MS then far = math.min(far, p.near) end
+    end
+    if right - left > SWUNG or far and last.near - far > CAME then return past[1] end
 end
 
 -- how much to believe the turn, from 0 to 1. side, away: where the face is from the tracker, in cm, if that is known

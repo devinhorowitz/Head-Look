@@ -109,12 +109,16 @@ Turn on **Pretend head** and the values. It looks right, left, up and down in a 
 - [x] (Devin, the same) **Lean back.** A little more to see, and nothing jumps on the way from leaning in to leaning back. (1.0.0)
 - [x] (Devin, the same) Turn your head far with a hand over the tracker, then take the hand away: the view glides there. (1.0.0)
 - [ ] Press the center key with the head turned: the view glides to the middle. (1.0.0)
+- [ ] Reach over the tracker, from the side and from the front, and hold the arm there: no lean and no zoom that you didn't make. (1.0.1)
 - [ ] Open and close the game's menu while leaned in: the zoom is where it was, without a jump. (1.0.0)
 
 The whole of 1.0.0 with a pretend head, by a test script in GAMMA, on Modded Exes 2026.12.21 and on Bodycam 0.4.2 (2026-12-31): 13 awkward moments in
 seven postures each, walls, peeks, heights and 12 random games. No crash and no error of ours. Sitting up moves the eyes by 5 cm, and back to the
 millimeter. Ten peeks end within 3 cm. Some people in the village pushed the player, or the camera, by standing in the way; 0.4.0 had that too.
 What is left are the boxes above, with a real head.
+
+1.0.1 the same way, on both (2026-12-31): an arm over the tracker and a quick peek that loses the face, in seven postures each, and a
+recording of a real arm. No false lean or zoom half a second after the face was lost, and a real peek stays. No crash and no error of ours.
 
 If the gun doesn't stay: note the gun, your `fov` and `hud_fov`, and `gun x`. That number is the first suspect.
 

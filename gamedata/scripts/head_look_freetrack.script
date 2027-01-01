@@ -10,6 +10,7 @@
 local FILE_MAP_READ = 4
 local STILL_MS = 250            -- OpenTrack counts up about 250 times a second; so long without: it has stopped
 local LOST_MS = 300             -- a tracker's own values are never the same twice; so long the same: it has lost the face
+local GONE_MS, FAR = 150, 10     -- but after this long it may be found somewhere else, by so many degrees, and OpenTrack needs time to get there
 local BACK_MS = 200             -- the face is seen again: so long OpenTrack's smoothing takes to get back to it (measured: 150)
 local BACK_MOST_MS = 500        -- ... and longer if the head has turned far (measured: 240 for 60 degrees), but no longer than this
 local LOOKS_MS, CALM = 50, 5    -- it is there when it moves by fewer degrees within so many ms
@@ -52,6 +53,8 @@ local file, heap                -- the memory, once it is there
 local next_look = 0
 local count, counted = nil, 0   -- the last count, and when it last went up
 local raw, changed = 0, 0       -- the same for the tracker's own values
+local turn = { 0, 0, 0 }        -- its yaw, pitch and roll then
+local polled = 0                -- when that was looked at last: the game may have stood still
 local fills, blind = false, -1e9        -- has it sent any of its own; and when they were last all zero after that
 local good = {}                 -- the last pose of a face that was seen
 local glides, glided, was_at = false, nil, 0     -- is OpenTrack on its way back to it; when that was looked at last, and where it was
@@ -107,6 +110,15 @@ function reader.poll(pose, now)
     -- Then the pose stays the last good one. A program that never fills those values in is another matter.
     local none = heap.raw_x == 0 and heap.raw_y == 0 and heap.raw_z == 0
     if none and fills then blind = now end
+    local sum = heap.raw_yaw + heap.raw_pitch + heap.raw_roll + heap.raw_x + heap.raw_y + heap.raw_z
+    if not none and sum ~= raw then
+        -- found again: the same as after zeros, for trackers and programs that repeat the last pose instead
+        local far = math.max(math.abs(heap.raw_yaw - turn[1]), math.abs(heap.raw_pitch - turn[2]), math.abs(heap.raw_roll - turn[3]))
+        if fills and not glides and now - changed > GONE_MS and now - polled < GONE_MS and far > math.rad(FAR) then blind = now end
+        raw, changed = sum, now
+        turn[1], turn[2], turn[3] = heap.raw_yaw, heap.raw_pitch, heap.raw_roll
+    end
+    polled = now
     local since = now - blind
     if since < BACK_MS then
         glides, glided = true, nil
@@ -117,6 +129,7 @@ function reader.poll(pose, now)
     end
     if glides and good.yaw then
         pose.yaw, pose.pitch, pose.roll, pose.side, pose.near, pose.up, pose.lost = good.yaw, good.pitch, good.roll, good.side, good.near, good.up, true
+        pose.still = 1
         return true
     end
     fills = fills or not none
@@ -126,13 +139,12 @@ function reader.poll(pose, now)
     -- Tracker 5). Taken from the tracker's own values, because OpenTrack turns its place along with the head and
     -- stretches it; not every program fills those in.
     local side, near, up = number(heap.raw_x, 1e5), number(heap.raw_z, 1e5), number(heap.raw_y, 1e5)
-    local sum = heap.raw_yaw + heap.raw_pitch + heap.raw_roll + heap.raw_x + heap.raw_y + heap.raw_z
-    if sum ~= raw then raw, changed = sum, now end
     if none then
         side, near, up, changed = number(heap.x, 1e5), number(heap.z, 1e5), number(heap.y, 1e5), now
     end
     pose.side, pose.near = side and -side / 10, near and -near / 10
     pose.up = up and up / 10
+    pose.still = (now - changed) / 1000                                 -- OpenTrack's own numbers go on for a while: its smoothing
     pose.lost = now - changed > LOST_MS                                 -- other trackers: OpenTrack goes on sending the last pose
     good.yaw, good.pitch, good.roll, good.side, good.near, good.up = pose.yaw, pose.pitch, pose.roll, pose.side, pose.near, pose.up
     return true

@@ -35,7 +35,7 @@ MUTANTS = {
     "a tilt stops a run": (LEAN, " or asked == 0 and again == 0 and running()", ""),
     "a lean ends as the player walks off": (LEAN, "asked == 0 and again == 0 and running()", "running()"),
     "walking is running": (LEAN, "and not (bits(state, WALK) or bits(state, CROUCH) or axr_main.weapon_is_zoomed)", ""),
-    "a lean stops a sprint": (CORE, "not head_look_lean.makes_way(tilt, s.lean_start, now) and", ""),
+    "a lean stops a sprint": (CORE, "not head_look_lean.makes_way(lean, s.lean_start, now) and", ""),
     "the lost wish stays lost": (LEAN, "            level.press_action(key)\n", ""),
     "pressed twice for one sprint": (LEAN, "not dash.asked and", ""),
     "a finger stops a sprint": (LEAN, "return not (dash and", "return not (false and"),

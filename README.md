@@ -5,7 +5,7 @@ Look around with your head, lean by tilting it, and move in your chair to zoom o
 **This isn't VR.** There is no headset: you play on your normal screen, with your mouse and keyboard. A small tracker on
 your desk, or just a webcam, sees how you turn, tilt and move your head, and the game follows. It adds to how you already play.
 
-**Version 1.0.0.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
+**Version 1.0.1.** Tried in GAMMA with a Tobii Eye Tracker 5 and with a webcam, both through OpenTrack. If you have another
 tracker, please say how it does.
 
 https://github.com/user-attachments/assets/0305ff5b-b743-48dd-9ed4-dd3c5a09caae

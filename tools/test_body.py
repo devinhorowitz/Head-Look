@@ -23,7 +23,7 @@ MUTANTS = {
     "only OpenTrack's own values": (READER, "    if none then\n", "if false then"),
     "a lost face goes on walking": (READER, "pose.lost = now - changed > LOST_MS", "pose.lost = false"),
     "the zoom jumps": (ZOOM, "local EASE = 0.25", "local EASE = 0.001"),
-    "leaning back does nothing": (CORE, "body.near < 0 and -leans or leans", "leans"),
+    "leaning back does nothing": (CORE, "close < 0 and -leans or leans", "leans"),
     "leaning back while the button is down": (ZOOM, "head_look_compat.focus() < 1 and 1 or", "false or"),
     "the mouse stays fast": (ZOOM, "        set(\"fov\")\n        set(\"mouse_sens\")\n", "        set(\"fov\")\n"),
     "both zooms add up": (COMPAT, 'if not find("Free_ZoomV2_mcm", "freezooming") then return 1 end', "if true then return 1 end"),
